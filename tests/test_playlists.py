@@ -9,6 +9,12 @@ os.environ["FRAME_PLAYLISTS_HOME"] = tempfile.mkdtemp()
 from frame_art import playlists as P  # noqa: E402
 
 
+def age_library():
+    """Vieillit la bibliothèque au-delà du délai de grâce du nettoyage (10 min)."""
+    for f in list(P.PHOTOS.glob("*.jpg")) + list(P.THUMBS.glob("*.jpg")):
+        os.utime(f, (0, 0))
+
+
 def img(color, fmt="JPEG"):
     p = Path(tempfile.mkdtemp()) / f"x.{fmt.lower()}"
     Image.new("RGB", (640, 360), color).save(p, fmt)
@@ -23,6 +29,7 @@ class PlaylistTest(unittest.TestCase):
         self.assertEqual(len(pl["photos"]), 2)
         self.assertEqual(len(err), 1)  # le .py n'est pas une image
         sha = pl["photos"][0]
+        age_library()
         P.remove_photo(pl["id"], sha)
         self.assertFalse((P.PHOTOS / f"{sha}.jpg").exists())  # plus utilisée : nettoyée
         P.delete(pl["id"])
@@ -34,6 +41,11 @@ class PlaylistTest(unittest.TestCase):
         sha = P.add_photos(p1["id"], [a])[0]["photos"][0]
         P.add_photos(p2["id"], [a])
         P.delete(p1["id"])
+        self.assertTrue((P.PHOTOS / f"{sha}.jpg").exists())
+
+    def test_fresh_import_survives_gc(self):
+        sha = P.import_photo(img((7, 7, 7)))  # importée, pas encore ajoutée à une playlist
+        P.delete(P.create("e")["id"])  # déclenche le nettoyage
         self.assertTrue((P.PHOTOS / f"{sha}.jpg").exists())
 
     def test_interval_validated(self):
