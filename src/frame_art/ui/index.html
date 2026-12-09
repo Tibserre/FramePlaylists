@@ -257,6 +257,9 @@ async function push(confirmDelete = false) {
       return;
     }
     const mode = r.slideshow.type === "shuffleslideshow" ? "aléatoire" : "dans l'ordre";
+    if (r.mismatch) toast(`Photos envoyées, mais la TV a retenu le diaporama « ${mode} », ${LABELS[r.slideshow.value] || r.slideshow.value + " min"}. ` +
+                          `Renvoie la playlist pour réessayer, ou règle-le sur la TV (Art > Mes photos > Diaporama).`, 12000);
+    else
     toast(`Sur la TV : ${r.count} photos, ${mode}, ${LABELS[r.slideshow.value] || r.slideshow.value + " min"}. ` +
           `${r.uploads} envoyée(s), ${r.removed} retirée(s), ${r.seconds} s.`, 7000);
     await refresh(current.id);

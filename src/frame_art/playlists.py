@@ -238,11 +238,30 @@ def push(pid: str, allow_delete_foreign: bool, log=print) -> dict:
         cli.save_manifest(m)
 
     log("Démarrage du diaporama…")
-    cli.retry(lambda: art.select_image(cids[0], show=True), "sélection")
-    cli.retry(lambda: art.set_slideshow_status(pl["interval"], pl["shuffle"], category_id=cli.MY_PHOTOS), "diaporama")
-    s = art.get_slideshow_status()
+    s = start_slideshow(art, cids, pl["interval"], pl["shuffle"])
 
     db["active"], db["pushed_at"] = pid, time.strftime("%Y-%m-%d %H:%M")
     save(db)
+    want = "shuffleslideshow" if pl["shuffle"] else "slideshow"
     return {"uploads": uploads, "removed": len(stale), "count": len(cids), "seconds": round(time.time() - t0, 1),
-            "slideshow": {"value": s.get("value"), "type": s.get("type")}}
+            "slideshow": {"value": s.get("value"), "type": s.get("type")},
+            "mismatch": s.get("type") != want or s.get("value") != str(pl["interval"])}
+
+
+def start_slideshow(art, cids: list[str], interval: int, shuffle: bool) -> dict:
+    """Constaté sur The Frame 2025 : select_image coupe le diaporama, et un réglage envoyé juste
+    après une sélection peut être appliqué sans le mode aléatoire. On ne sélectionne donc que si
+    l'image affichée n'est pas dans la playlist, puis on relit et on réessaie le réglage."""
+    current = cli.retry(art.get_current, "image courante").get("content_id")
+    if current not in cids:
+        cli.retry(lambda: art.select_image(cids[0], show=True), "sélection")
+        time.sleep(2)
+    want = ("shuffleslideshow" if shuffle else "slideshow", str(interval))
+    s: dict = {}
+    for attempt in range(3):
+        cli.retry(lambda: art.set_slideshow_status(interval, shuffle, category_id=cli.MY_PHOTOS), "diaporama")
+        time.sleep(1 + attempt)
+        s = cli.retry(art.get_slideshow_status, "état du diaporama")
+        if (s.get("type"), s.get("value")) == want:
+            break
+    return s

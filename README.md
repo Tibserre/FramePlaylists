@@ -9,7 +9,7 @@ Testé le 2026-12-09 sur une **The Frame 50" 2025 (TQ50LS03FAUXXC)**, firmware
 
 ## App « Frame Playlists » (Dock)
 
-Crée des playlists de photos sur le Mac (bouton « Ajouter des photos… » ou glisser-déposer depuis
+Crée des playlists de photos sur le Mac (import en parallèle avec aperçu et barre de progression ; bouton « Ajouter des photos… » ou glisser-déposer depuis
 Photos ou le Finder), puis, une fois chez toi, **« Envoyer sur la TV »** :
 - les photos manquantes sont envoyées (converties en JPEG ≤ 4K ; HEIC d'iPhone accepté) ;
 - « Mes photos » est vidée de tout ce qui n'est pas dans la playlist ;
@@ -104,6 +104,15 @@ Une image supprimée à la main sur la TV est ré-uploadée au sync suivant.
   et `rotate`, lancé par launchd toutes les 6 h, fait défiler les images de la période uniquement.
   Pour revenir au diaporama de la TV : menu Art > Mes photos > Diaporama.
 
+**Diaporama après envoi d'une playlist (app)**
+- Premier envoi réel : 17 photos, « Mes photos » réduite exactement à la playlist, diaporama actif
+  sans le Mac. Mais la TV a retenu « dans l'ordre » alors que l'app demandait « aléatoire »
+  (réglage envoyé juste après une sélection d'image). L'app ne sélectionne plus d'image si celle
+  affichée est déjà dans la playlist, relit le réglage et réessaie jusqu'à 3 fois ; elle prévient
+  si la TV ne l'applique toujours pas. Le correctif n'est pas encore vérifié sur la TV.
+- `MY-C0008` n'est pas une collection de photos : c'est une liste interne (l'image affichée y
+  apparaît en double). Elle n'est pas touchée par l'app.
+
 **Appairage**
 - Le canal art-app (`com.samsung.art-app`) répond **sans token** : `doctor` marche avant appairage.
 - Le token (8 chiffres) est délivré via le canal télécommande après acceptation sur la TV (10 s mesurées).
@@ -139,6 +148,8 @@ Une image supprimée à la main sur la TV est ré-uploadée au sync suivant.
   hôte connu est essayé en premier (2 s). Pour un usage planifié, mieux vaut fixer `host` ou une
   réservation DHCP.
 - En mode Art, la TV est « allumée » côté réseau (`PowerState: on`).
+- Juste après l'extinction, l'API REST peut encore répondre avec `PowerState: standby` avant de
+  se fermer : frame-art et l'app traitent ce cas comme « TV en veille ».
 - **En veille** (appui long sur power) : la TV répond au ping et garde AirPlay (port 7000) ouvert,
   mais l'API (8001/8002) est fermée. frame-art sort avec le code 3 (« en veille ou éteinte ? »).
   Le Wake-on-LAN n'a pas été testé.

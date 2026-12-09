@@ -64,5 +64,51 @@ class PlaylistTest(unittest.TestCase):
             P.update(pid, photos=["a" * 64])  # bien formé mais absent de la bibliothèque
 
 
+class FakeArt:
+    """TV simulée : ignore le mode aléatoire au premier réglage (comportement observé)."""
+    def __init__(self, current, flaky=1):
+        self.current, self.flaky, self.selected, self.sets = current, flaky, [], 0
+        self.state = {"value": "off", "type": ""}
+
+    def get_current(self):
+        return {"content_id": self.current}
+
+    def select_image(self, cid, show=True):
+        self.selected.append(cid)
+        self.state = {"value": "off", "type": ""}
+
+    def set_slideshow_status(self, duration, shuffle, category_id=None):
+        self.sets += 1
+        t = "shuffleslideshow" if shuffle and self.sets > self.flaky else "slideshow"
+        self.state = {"value": str(duration), "type": t}
+
+    def get_slideshow_status(self):
+        return self.state
+
+
+class SlideshowTest(unittest.TestCase):
+    def setUp(self):
+        P.time.sleep = lambda s: None  # pas d'attente en test
+
+    def test_no_select_when_current_in_playlist_and_retry(self):
+        art = FakeArt("B", flaky=1)
+        s = P.start_slideshow(art, ["A", "B"], 1440, True)
+        self.assertEqual(art.selected, [])
+        self.assertEqual((s["type"], s["value"]), ("shuffleslideshow", "1440"))
+        self.assertEqual(art.sets, 2)
+
+    def test_select_when_current_outside_playlist(self):
+        art = FakeArt("Z", flaky=0)
+        s = P.start_slideshow(art, ["A", "B"], 60, False)
+        self.assertEqual(art.selected, ["A"])
+        self.assertEqual((s["type"], s["value"]), ("slideshow", "60"))
+
+    def test_gives_up_after_three(self):
+        art = FakeArt("A", flaky=99)
+        s = P.start_slideshow(art, ["A"], 15, True)
+        self.assertEqual(art.sets, 3)
+        self.assertEqual(s["type"], "slideshow")  # l'app affichera l'avertissement
+
+
 if __name__ == "__main__":
     unittest.main()
