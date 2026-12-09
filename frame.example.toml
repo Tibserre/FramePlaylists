@@ -1,0 +1,19 @@
+# host = "192.168.1.14"   # optionnel : sinon découverte SSDP, puis dernier hôte connu
+
+[default]                 # période de repli si aucune période ne contient la date du jour
+folder = "images/default"
+mode = "fixed"            # fixed : la 1re image reste affichée ; rotate : `frame-art rotate` fait défiler
+
+[[period]]
+name = "hiver-test"
+from = 2026-12-01
+to = 2026-12-31
+folder = "images/hiver"
+mode = "rotate"
+
+[[period]]
+name = "janvier-test"
+from = 2027-01-01
+to = 2027-01-31
+folder = "images/janvier"
+mode = "rotate"
