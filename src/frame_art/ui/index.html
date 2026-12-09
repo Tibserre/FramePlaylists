@@ -77,6 +77,20 @@
   #drop { position: fixed; inset: 0 0 0 250px; display: none; place-items: center; background: color-mix(in srgb, var(--accent) 18%, transparent);
           border: 3px dashed var(--accent); border-radius: 14px; margin: 10px; pointer-events: none; font-size: 20px; font-weight: 650; color: var(--accent); }
   body.dragging #drop { display: grid; }
+  #busy { display: none; align-items: center; gap: 12px; margin: 12px 24px 0; padding: 10px 14px; border-radius: 10px;
+          background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.1); font-weight: 600; }
+  #busy.show { display: flex; }
+  #busy .bar { flex: 1; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+  #busy .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s; }
+  #busy .bar.indeterminate i { width: 35%; animation: slide 1.1s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
+  .spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--line); border-top-color: var(--accent); animation: rot .8s linear infinite; flex: none; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+  .tile.pending img { opacity: .45; filter: saturate(.4); }
+  .tile.pending .spin { position: absolute; top: 50%; left: 50%; margin: -12px; width: 24px; height: 24px; }
+  .tile.failed { outline: 2px solid var(--danger); }
+  @media (prefers-reduced-motion: reduce) { .spin, #busy .bar.indeterminate i { animation-duration: 3s; } }
+  main { grid-template-rows: auto auto auto 1fr auto !important; }
   #toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg);
            padding: 9px 16px; border-radius: 9px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 70vw; }
   #toast.show { opacity: 1; }
@@ -105,6 +119,7 @@
     <span class="spacer"></span>
     <button id="add" type="button">Ajouter des photos…</button>
   </div>
+  <div id="busy" role="status" aria-live="polite"><span class="spin"></span><span id="busy-text"></span><span class="bar"><i></i></span></div>
   <section id="grid" aria-label="Photos de la playlist"></section>
   <footer>
     <span id="tv" role="status"><span class="dot"></span>Recherche de la TV…</span>
@@ -224,16 +239,21 @@ async function tvStatus() {
 
 async function push(confirmDelete = false) {
   $("push").disabled = true;
-  const poll = setInterval(async () => { $("progress").textContent = await api.get_progress(); }, 500);
+  busy("Connexion à la TV…");
+  const poll = setInterval(async () => {
+    const msg = await api.get_progress(), m = /(\d+)\/(\d+)/.exec(msg || "");
+    if (msg) busy(msg, m ? Number(m[1]) - 1 : 0, m ? Number(m[2]) : 0);
+  }, 400);
   try {
     const r = await call("push", current.id, confirmDelete);
     if (r.needs_confirm) {
+      clearInterval(poll); busy("");
       const ok = await ask("Remplacer les photos de la TV ?",
         `${r.needs_confirm.length} photo(s) déjà présentes dans « Mes photos » n'ont pas été ajoutées par cette app. ` +
         `Pour que la TV ne fasse tourner que cette playlist, elles seront supprimées définitivement de la TV ` +
         `(la TV ne permet pas de les récupérer). À ne faire que si tu as les originaux ailleurs.`,
         `Supprimer ${r.needs_confirm.length} photo(s) et envoyer`, true);
-      if (ok) return push(true);
+      if (ok) return await push(true);
       return;
     }
     const mode = r.slideshow.type === "shuffleslideshow" ? "aléatoire" : "dans l'ordre";
@@ -241,7 +261,7 @@ async function push(confirmDelete = false) {
           `${r.uploads} envoyée(s), ${r.removed} retirée(s), ${r.seconds} s.`, 7000);
     await refresh(current.id);
   } catch (e) { /* déjà affiché */ }
-  finally { clearInterval(poll); $("progress").textContent = ""; $("push").disabled = !current?.photos.length; }
+  finally { clearInterval(poll); busy(""); $("push").disabled = !current?.photos.length; }
 }
 
 function toBase64(file) {
@@ -253,18 +273,46 @@ function toBase64(file) {
   });
 }
 
+function busy(text, done, total) {
+  const el = $("busy"), bar = el.querySelector(".bar");
+  el.classList.toggle("show", !!text);
+  $("busy-text").textContent = text || "";
+  bar.classList.toggle("indeterminate", !total);
+  bar.firstElementChild.style.width = total ? `${Math.round(100 * done / total)}%` : "";
+}
+
 async function importDropped(files) {
-  const errors = [];
-  for (const [i, f] of files.entries()) {
-    $("progress").textContent = `Import ${i + 1}/${files.length}…`;
-    try {
-      const r = await call("add_photo_data", current.id, f.name || "photo.jpg", await toBase64(f));
-      errors.push(...(r.errors || []));
-    } catch (e) { errors.push(`${f.name} : ${e.message}`); }
+  const pid = current.id;
+  // aperçu immédiat de chaque photo (WebKit lit aussi le HEIC), grisé tant qu'elle n'est pas importée
+  const tiles = files.map((f) => {
+    $("grid").querySelector(".empty")?.remove();
+    const d = document.createElement("div"); d.className = "tile pending";
+    const img = document.createElement("img"); img.alt = f.name; img.src = URL.createObjectURL(f);
+    d.append(img, Object.assign(document.createElement("span"), { className: "spin" }));
+    $("grid").append(d); return d;
+  });
+  tiles[0]?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  const shas = new Array(files.length), errors = [];
+  let next = 0, done = 0;
+  busy(`Import de ${files.length} photo(s)…`, 0, files.length);
+  async function worker() {  // 3 imports à la fois ; l'ordre est rétabli à la fin
+    while (next < files.length) {
+      const i = next++, f = files[i];
+      try {
+        const r = await api.import_data(f.name || "photo.jpg", await toBase64(f));
+        if (r.error) throw new Error(r.error);
+        shas[i] = r.sha; tiles[i].classList.remove("pending");
+      } catch (e) { errors.push(e.message.startsWith(f.name) ? e.message : `${f.name} : ${e.message}`); tiles[i].classList.replace("pending", "failed"); }
+      tiles[i].querySelector(".spin")?.remove();
+      busy(`Import ${++done}/${files.length}`, done, files.length);
+    }
   }
-  $("progress").textContent = "";
-  await refresh(current.id);
-  const ok = files.length - errors.length;
+  await Promise.all([worker(), worker(), worker()]);
+  try { await call("append_photos", pid, shas.filter(Boolean)); } catch (e) { /* déjà affiché */ }
+  busy("");
+  tiles.forEach((t) => URL.revokeObjectURL(t.querySelector("img").src));
+  if (current?.id === pid) await refresh(pid);
+  const ok = shas.filter(Boolean).length;
   toast(errors.length ? `${ok} ajoutée(s). Ignorée(s) : ${errors.join(" · ")}` : `${ok} photo(s) ajoutée(s).`, errors.length ? 8000 : 3000);
 }
 

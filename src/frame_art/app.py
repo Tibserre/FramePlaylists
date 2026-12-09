@@ -65,16 +65,24 @@ class Api:
         return {"errors": errors}
 
     @safe
-    def add_photo_data(self, pid, name, b64):
-        """Photo glissée-déposée (Photos, Finder…) : le JS envoie ses octets, on passe par un fichier temporaire."""
+    def import_data(self, name, b64):
+        """Photo glissée-déposée (Photos, Finder…) : convertie dans la bibliothèque, sans toucher aux playlists.
+        Le JS en importe plusieurs en parallèle puis les ajoute dans l'ordre avec append_photos."""
         if len(b64) > MAX_DROP * 4 // 3:
-            return {"errors": [f"{name} : fichier trop gros"]}
+            return {"error": f"{name} : fichier trop gros"}
         suffix = Path(str(name)).suffix.lower()[:6] or ".jpg"
         with tempfile.TemporaryDirectory() as d:
             tmp = Path(d) / f"drop{suffix}"
             tmp.write_bytes(base64.b64decode(b64))
-            _, errors = P.add_photos(pid, [str(tmp)])
-        return {"errors": [e.replace(tmp.name, str(name)) for e in errors]}
+            try:
+                return {"sha": P.import_photo(str(tmp))}
+            except Exception as e:
+                return {"error": P.import_error(str(name), e)}
+
+    @safe
+    def append_photos(self, pid, shas):
+        P.append_photos(pid, shas)
+        return {}
 
     @safe
     def remove_photo(self, pid, sha):

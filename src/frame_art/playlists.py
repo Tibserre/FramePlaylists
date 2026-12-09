@@ -10,8 +10,10 @@ import io
 import json
 import os
 import re
+import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -26,6 +28,17 @@ LIB = Path(os.environ.get("FRAME_PLAYLISTS_HOME", "~/Library/Application Support
 PHOTOS, THUMBS, DB = LIB / "photos", LIB / "thumbs", LIB / "playlists.json"
 # valeurs proposées par le menu Diaporama de la TV (minutes)
 INTERVALS = [3, 15, 60, 180, 720, 1440, 10080]
+
+
+_LOCK = threading.RLock()  # l'UI appelle en parallèle : les écritures de playlists.json passent une par une
+
+
+def locked(fn):
+    def wrapper(*a, **kw):
+        with _LOCK:
+            return fn(*a, **kw)
+    wrapper.__name__ = fn.__name__
+    return wrapper
 
 
 SHA = re.compile(r"^[0-9a-f]{64}$")
@@ -59,6 +72,7 @@ def get(db: dict, pid: str) -> dict:
     raise KeyError(pid)
 
 
+@locked
 def create(name: str) -> dict:
     db = load()
     p = {"id": uuid.uuid4().hex[:8], "name": name.strip() or "Sans titre", "photos": [], "shuffle": True, "interval": 60}
@@ -67,6 +81,7 @@ def create(name: str) -> dict:
     return p
 
 
+@locked
 def update(pid: str, **fields) -> dict:
     db = load()
     p = get(db, pid)
@@ -87,6 +102,7 @@ def update(pid: str, **fields) -> dict:
     return p
 
 
+@locked
 def delete(pid: str) -> None:
     db = load()
     db["playlists"] = [p for p in db["playlists"] if p["id"] != pid]
@@ -102,30 +118,47 @@ def import_photo(path: str) -> str:
     sha = hashlib.sha256(data).hexdigest()
     PHOTOS.mkdir(parents=True, exist_ok=True)
     THUMBS.mkdir(parents=True, exist_ok=True)
-    if not (PHOTOS / f"{sha}.jpg").exists():
-        (PHOTOS / f"{sha}.jpg").write_bytes(data)
+    if not (THUMBS / f"{sha}.jpg").exists():
+        tag = threading.get_ident()
+        (PHOTOS / f"{sha}.{tag}.tmp").write_bytes(data)
+        (PHOTOS / f"{sha}.{tag}.tmp").replace(PHOTOS / f"{sha}.jpg")
         with Image.open(io.BytesIO(data)) as im:
             im.thumbnail((480, 480))
-            im.save(THUMBS / f"{sha}.jpg", "JPEG", quality=80)
+            im.save(THUMBS / f"{sha}.{tag}.tmp", "JPEG", quality=80)
+        (THUMBS / f"{sha}.{tag}.tmp").replace(THUMBS / f"{sha}.jpg")  # vignette en dernier = photo complète
     return sha
+
+
+def import_error(name: str, e: Exception) -> str:
+    return f"{name} : {'format non reconnu' if 'cannot identify' in str(e) else e}"
 
 
 def add_photos(pid: str, paths: list[str]) -> tuple[dict, list[str]]:
     errors, shas = [], []
-    for p in paths:
-        try:
-            shas.append(import_photo(p))
-        except Exception as e:  # fichier illisible : on continue avec les autres
-            errors.append(f"{Path(p).name} : {'format non reconnu' if 'cannot identify' in str(e) else e}")
+    with ThreadPoolExecutor(max_workers=4) as pool:  # conversions en parallèle, ordre conservé
+        for p, fut in [(p, pool.submit(import_photo, p)) for p in paths]:
+            try:
+                shas.append(fut.result())
+            except Exception as e:  # fichier illisible : on continue avec les autres
+                errors.append(import_error(Path(p).name, e))
+    return append_photos(pid, shas), errors
+
+
+@locked
+def append_photos(pid: str, shas: list[str]) -> dict:
+    shas = [check_sha(x) for x in shas]
+    if not all((THUMBS / f"{x}.jpg").exists() for x in shas):
+        raise ValueError("photo absente de la bibliothèque")
     db = load()
     pl = get(db, pid)
     for s in shas:
         if s not in pl["photos"]:
             pl["photos"].append(s)
     save(db)
-    return pl, errors
+    return pl
 
 
+@locked
 def remove_photo(pid: str, sha: str) -> dict:
     check_sha(sha)
     db = load()
@@ -142,7 +175,8 @@ def gc(db: dict) -> None:
     for d in (PHOTOS, THUMBS):
         if d.is_dir():
             for f in d.glob("*.jpg"):
-                if f.stem not in used:
+                # < 10 min : import en cours, pas encore rattaché à une playlist
+                if f.stem not in used and time.time() - f.stat().st_mtime > 600:
                     f.unlink()
 
 
