@@ -9,7 +9,7 @@ import hashlib
 import io
 import json
 import os
-import shutil
+import re
 import time
 import uuid
 from pathlib import Path
@@ -26,6 +26,16 @@ LIB = Path(os.environ.get("FRAME_PLAYLISTS_HOME", "~/Library/Application Support
 PHOTOS, THUMBS, DB = LIB / "photos", LIB / "thumbs", LIB / "playlists.json"
 # valeurs proposées par le menu Diaporama de la TV (minutes)
 INTERVALS = [3, 15, 60, 180, 720, 1440, 10080]
+
+
+SHA = re.compile(r"^[0-9a-f]{64}$")
+
+
+def check_sha(sha: str) -> str:
+    """Les identifiants de photo arrivent du JS : jamais utilisés comme chemin sans validation."""
+    if not isinstance(sha, str) or not SHA.match(sha):
+        raise ValueError(f"identifiant de photo invalide : {sha!r}")
+    return sha
 
 
 def load() -> dict:
@@ -60,9 +70,17 @@ def create(name: str) -> dict:
 def update(pid: str, **fields) -> dict:
     db = load()
     p = get(db, pid)
-    for k in ("name", "shuffle", "interval", "photos"):
-        if k in fields:
-            p[k] = fields[k]
+    if "photos" in fields:
+        photos = [check_sha(x) for x in fields["photos"]]
+        if not all((PHOTOS / f"{x}.jpg").exists() for x in photos):
+            raise ValueError("photo absente de la bibliothèque")
+        p["photos"] = photos
+    if "name" in fields:
+        p["name"] = str(fields["name"]).strip()[:80] or "Sans titre"
+    if "shuffle" in fields:
+        p["shuffle"] = bool(fields["shuffle"])
+    if "interval" in fields:
+        p["interval"] = int(fields["interval"])
     if p["interval"] not in INTERVALS:
         raise ValueError(f"intervalle non supporté : {p['interval']}")
     save(db)
@@ -109,6 +127,7 @@ def add_photos(pid: str, paths: list[str]) -> tuple[dict, list[str]]:
 
 
 def remove_photo(pid: str, sha: str) -> dict:
+    check_sha(sha)
     db = load()
     pl = get(db, pid)
     pl["photos"] = [s for s in pl["photos"] if s != sha]
@@ -128,6 +147,7 @@ def gc(db: dict) -> None:
 
 
 def thumb(sha: str) -> str:
+    check_sha(sha)
     return "data:image/jpeg;base64," + base64.b64encode((THUMBS / f"{sha}.jpg").read_bytes()).decode()
 
 

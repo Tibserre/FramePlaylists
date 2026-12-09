@@ -210,9 +210,10 @@ async function setOpt(fields) { current = { ...current, ...(await call("update",
 
 async function tvStatus() {
   const s = await api.tv_status();
-  $("tv").innerHTML = s.online
-    ? `<span class="dot on"></span>${s.name} (${s.host})`
-    : `<span class="dot off"></span>TV introuvable : allume-la ou passe en mode Art`;
+  // textContent : le nom de la TV vient du réseau, jamais interprété comme du HTML
+  const tv = $("tv"), dot = document.createElement("span");
+  dot.className = "dot " + (s.online ? "on" : "off");
+  tv.replaceChildren(dot, s.online ? `${s.name} (${s.host})` : "TV introuvable : allume-la ou passe en mode Art");
   $("tv").title = s.error || "";
   return s.online;
 }

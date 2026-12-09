@@ -41,5 +41,16 @@ class PlaylistTest(unittest.TestCase):
             P.update(P.create("c")["id"], interval=7)
 
 
+    def test_untrusted_ids_rejected(self):
+        pid = P.create("d")["id"]
+        for bad in ("../../etc/passwd", "x" * 64, "0" * 63):
+            with self.assertRaises(ValueError):
+                P.remove_photo(pid, bad)
+        with self.assertRaises(ValueError):
+            P.update(pid, photos=["../secret"])
+        with self.assertRaises(ValueError):
+            P.update(pid, photos=["a" * 64])  # bien formé mais absent de la bibliothèque
+
+
 if __name__ == "__main__":
     unittest.main()
