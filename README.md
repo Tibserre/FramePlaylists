@@ -82,6 +82,8 @@ Une image supprimée à la main sur la TV est ré-uploadée au sync suivant.
   Ne pas cliquer « Refuser » : FrameArt serait bloqué
   (Paramètres > Connexion > Gestion des appareils externes pour le débloquer).
 - Après acceptation, la TV réémet le **même** token pour le même nom de client.
+- Le token n'est envoyé qu'à la TV appairée : son `duid` est mémorisé au premier contact (manifeste),
+  un autre appareil se présentant comme une Frame est refusé (code 4).
 
 **Limites mesurées**
 

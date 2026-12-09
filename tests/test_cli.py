@@ -49,5 +49,15 @@ class JpegTest(unittest.TestCase):
             self.assertLessEqual(im.height, cli.MAX_H)
 
 
+class IdentityTest(unittest.TestCase):
+    def test_token_only_sent_to_paired_tv(self):
+        state = Path(tempfile.mkdtemp())
+        cli.STATE_DIR, cli.MANIFEST = state, state / "manifest.json"
+        cli.check_identity({"device": {"duid": "uuid:A"}})
+        cli.check_identity({"device": {"duid": "uuid:A"}})
+        with self.assertRaises(cli.Fail):
+            cli.check_identity({"device": {"duid": "uuid:autre"}})
+
+
 if __name__ == "__main__":
     unittest.main()

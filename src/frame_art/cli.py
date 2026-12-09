@@ -194,8 +194,20 @@ def pair(host: str, timeout: float = 60) -> None:
     log(f"Token enregistré dans {TOKEN} (600).")
 
 
+def check_identity(info: dict) -> None:
+    """Le token n'est envoyé qu'à la TV appairée : son duid est mémorisé au premier contact."""
+    m = load_manifest()
+    tv_id = info["device"].get("duid") or info.get("id")
+    if m.get("tv_id") and tv_id != m["tv_id"]:
+        raise Fail(EXIT_UNAUTHORIZED, f"L'appareil trouvé ({tv_id}) n'est pas la TV appairée ({m['tv_id']}) : "
+                   f"token non envoyé. Si tu as changé de TV, supprime {STATE_DIR} puis `frame-art pair`.")
+    if not m.get("tv_id"):
+        m["tv_id"] = tv_id
+        save_manifest(m)
+
+
 def connect(host: str):
-    check_reachable(host)
+    check_identity(check_reachable(host))
     if not TOKEN.exists():
         pair(host)
     TOKEN.chmod(0o600)
@@ -339,7 +351,7 @@ def cmd_doctor(args, cfg_path: Path) -> int:
 
 def cmd_pair(args, cfg_path: Path) -> int:
     host = resolve_host(args)
-    check_reachable(host)
+    check_identity(check_reachable(host))
     pair(host)
     return 0
 
