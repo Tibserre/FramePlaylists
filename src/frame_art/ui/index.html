@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Frame Playlists</title>
+<style>
+  :root {
+    --bg: #f5f4f1; --panel: #ecebe6; --card: #fff; --ink: #1d1c1a; --muted: #6f6c66;
+    --line: #dcdad3; --accent: #2f5d50; --accent-ink: #fff; --danger: #a33a2b; --ok: #2e7d4f;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1b1b1a; --panel: #232321; --card: #2b2b29; --ink: #ecebe6; --muted: #a29f97;
+            --line: #3a3936; --accent: #7fb8a4; --accent-ink: #10201b; --danger: #e07a6a; --ok: #7cc79a; }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif; color: var(--ink);
+         background: var(--bg); display: grid; grid-template-columns: 250px 1fr; -webkit-user-select: none; user-select: none; }
+  button, select, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 6px 12px; }
+  button:hover { border-color: var(--muted); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; padding: 9px 18px; }
+  button.primary:disabled { opacity: .45; cursor: default; }
+  button.danger { color: var(--danger); }
+  button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+
+  /* barre latérale */
+  aside { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 18px 10px 12px; min-height: 0; }
+  aside h1 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 10px 10px; }
+  #lists { list-style: none; margin: 0; padding: 0; overflow: auto; flex: 1; }
+  #lists button { width: 100%; text-align: left; border: none; background: none; padding: 8px 10px; border-radius: 8px;
+                  display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  #lists button[aria-current="true"] { background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  #lists .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #lists .meta { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .live { color: var(--ok); font-size: 11px; font-weight: 600; }
+  #new { margin: 8px 4px 0; }
+
+  /* zone principale */
+  main { display: grid; grid-template-rows: auto auto 1fr auto; min-height: 0; }
+  header { padding: 18px 24px 8px; display: flex; gap: 12px; align-items: center; }
+  #title { flex: 1; font-size: 22px; font-weight: 650; border: 1px solid transparent; background: none; border-radius: 8px; padding: 4px 6px; margin-left: -6px; }
+  #title:hover { border-color: var(--line); }
+  .controls { padding: 0 24px 14px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .seg button { border: none; border-radius: 0; padding: 6px 12px; background: var(--card); }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
+  label.inline { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); }
+  select { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 5px 8px; }
+  .spacer { flex: 1; }
+  main.none header > *, main.none .controls { visibility: hidden; }
+
+  #grid { overflow: auto; padding: 18px 24px; display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; align-content: start; }
+  .tile { position: relative; aspect-ratio: 16/9; border-radius: var(--radius); overflow: hidden; background: var(--panel); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tile .n { position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+  .tile .rm { position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; padding: 0; border-radius: 50%;
+              background: rgba(0,0,0,.55); color: #fff; border: none; opacity: 0; transition: opacity .15s; }
+  .tile:hover .rm, .tile .rm:focus-visible { opacity: 1; }
+  .empty { grid-column: 1 / -1; text-align: center; color: var(--muted); padding: 70px 20px; }
+  .empty strong { display: block; color: var(--ink); font-size: 16px; margin-bottom: 6px; }
+
+  footer { border-top: 1px solid var(--line); padding: 12px 24px; display: flex; align-items: center; gap: 14px; background: var(--panel); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; margin-right: 6px; }
+  .dot.on { background: var(--ok); } .dot.off { background: var(--danger); }
+  #tv { color: var(--muted); font-size: 13px; }
+  #progress { color: var(--muted); font-size: 13px; }
+
+  /* fenêtre de dialogue */
+  dialog { border: none; border-radius: 14px; padding: 22px 24px; max-width: 460px; background: var(--card); color: var(--ink); box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog h2 { margin: 0 0 8px; font-size: 17px; }
+  dialog p { margin: 0 0 10px; color: var(--muted); }
+  dialog .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
+  #toast { position: fixed; bottom: 70px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg);
+           padding: 9px 16px; border-radius: 9px; font-size: 13px; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 70vw; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<aside aria-label="Playlists">
+  <h1>Playlists</h1>
+  <ul id="lists"></ul>
+  <button id="new" type="button">+ Nouvelle playlist</button>
+</aside>
+
+<main>
+  <header>
+    <input id="title" aria-label="Nom de la playlist" spellcheck="false">
+    <button id="del" class="ghost danger" type="button">Supprimer</button>
+  </header>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Ordre de lecture">
+      <button type="button" id="shuffle" aria-pressed="true">Aléatoire</button>
+      <button type="button" id="ordered" aria-pressed="false">Dans l'ordre</button>
+    </div>
+    <label class="inline">Change toutes les
+      <select id="interval"></select>
+    </label>
+    <span class="spacer"></span>
+    <button id="add" type="button">Ajouter des photos…</button>
+  </div>
+  <section id="grid" aria-label="Photos de la playlist"></section>
+  <footer>
+    <span id="tv" role="status"><span class="dot"></span>Recherche de la TV…</span>
+    <span class="spacer"></span>
+    <span id="progress" aria-live="polite"></span>
+    <button id="push" class="primary" type="button">Envoyer sur la TV</button>
+  </footer>
+</main>
+
+<dialog id="dlg">
+  <h2 id="dlg-title"></h2>
+  <p id="dlg-text"></p>
+  <div class="actions">
+    <button type="button" id="dlg-cancel">Annuler</button>
+    <button type="button" id="dlg-ok" class="primary"></button>
+  </div>
+</dialog>
+<div id="toast" role="status"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const LABELS = { 3: "3 min", 15: "15 min", 60: "1 h", 180: "3 h", 720: "12 h", 1440: "1 jour", 10080: "1 semaine" };
+let api, state = null, current = null;
+
+function toast(msg, ms = 3500) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), ms);
+}
+
+function ask(title, text, okLabel, danger = false) {
+  return new Promise((resolve) => {
+    $("dlg-title").textContent = title; $("dlg-text").textContent = text;
+    const ok = $("dlg-ok"); ok.textContent = okLabel;
+    ok.style.background = danger ? "var(--danger)" : "";
+    const dlg = $("dlg");
+    const done = (v) => { dlg.close(); resolve(v); };
+    ok.onclick = () => done(true); $("dlg-cancel").onclick = () => done(false);
+    dlg.oncancel = () => resolve(false);
+    dlg.showModal(); $("dlg-cancel").focus();
+  });
+}
+
+async function call(name, ...args) {
+  const r = await api[name](...args);
+  if (r && r.error) { toast(r.error, 6000); throw new Error(r.error); }
+  return r;
+}
+
+async function refresh(selectId) {
+  state = await call("state");
+  if (!$("interval").options.length) {
+    for (const v of state.intervals) $("interval").add(new Option(LABELS[v] || v + " min", v));
+  }
+  const ul = $("lists"); ul.innerHTML = "";
+  for (const p of state.playlists) {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button";
+    b.innerHTML = `<span class="name"></span><span class="meta"></span>`;
+    b.querySelector(".name").textContent = p.name;
+    b.querySelector(".meta").innerHTML = (p.id === state.active ? '<span class="live">● TV</span> ' : "") + p.count;
+    b.setAttribute("aria-current", String(p.id === (selectId || current?.id)));
+    b.onclick = () => open(p.id);
+    li.append(b); ul.append(li);
+  }
+  const id = selectId || current?.id || state.playlists[0]?.id;
+  if (id && state.playlists.some(p => p.id === id)) await open(id);
+  else { current = null; render(); }
+}
+
+async function open(id) {
+  current = await call("playlist", id);
+  document.querySelectorAll("#lists button").forEach((b, i) =>
+    b.setAttribute("aria-current", String(state.playlists[i].id === id)));
+  render();
+}
+
+function render() {
+  const has = !!current;
+  document.querySelector("main").classList.toggle("none", !has);
+  for (const id of ["title", "del", "shuffle", "ordered", "interval", "add", "push"]) $(id).disabled = !has;
+  const grid = $("grid"); grid.innerHTML = "";
+  if (!has) {
+    $("title").value = "";
+    grid.innerHTML = `<div class="empty"><strong>Aucune playlist</strong>Crée ta première playlist avec « + Nouvelle playlist ».</div>`;
+    return;
+  }
+  $("title").value = current.name;
+  $("shuffle").setAttribute("aria-pressed", String(current.shuffle));
+  $("ordered").setAttribute("aria-pressed", String(!current.shuffle));
+  $("interval").value = current.interval;
+  $("push").disabled = !current.photos.length;
+  if (!current.thumbs.length) {
+    grid.innerHTML = `<div class="empty"><strong>Playlist vide</strong>Ajoute des photos (JPEG, PNG, HEIC…). Elles sont converties pour la TV.</div>`;
+    return;
+  }
+  current.thumbs.forEach((t, i) => {
+    const d = document.createElement("div"); d.className = "tile";
+    d.innerHTML = `<img alt="Photo ${i + 1}"><span class="n">${i + 1}</span><button class="rm" type="button" aria-label="Retirer la photo ${i + 1}">✕</button>`;
+    d.querySelector("img").src = t.src;
+    d.querySelector(".rm").onclick = async () => { await call("remove_photo", current.id, t.sha); await refresh(current.id); };
+    grid.append(d);
+  });
+}
+
+async function setOpt(fields) { current = { ...current, ...(await call("update", current.id, fields)) }; render(); }
+
+async function tvStatus() {
+  const s = await api.tv_status();
+  $("tv").innerHTML = s.online
+    ? `<span class="dot on"></span>${s.name} (${s.host})`
+    : `<span class="dot off"></span>TV introuvable : allume-la ou passe en mode Art`;
+  $("tv").title = s.error || "";
+  return s.online;
+}
+
+async function push(confirmDelete = false) {
+  $("push").disabled = true;
+  const poll = setInterval(async () => { $("progress").textContent = await api.get_progress(); }, 500);
+  try {
+    const r = await call("push", current.id, confirmDelete);
+    if (r.needs_confirm) {
+      const ok = await ask("Remplacer les photos de la TV ?",
+        `${r.needs_confirm.length} photo(s) déjà présentes dans « Mes photos » n'ont pas été ajoutées par cette app. ` +
+        `Pour que la TV ne fasse tourner que cette playlist, elles seront supprimées définitivement de la TV ` +
+        `(la TV ne permet pas de les récupérer). À ne faire que si tu as les originaux ailleurs.`,
+        `Supprimer ${r.needs_confirm.length} photo(s) et envoyer`, true);
+      if (ok) return push(true);
+      return;
+    }
+    const mode = r.slideshow.type === "shuffleslideshow" ? "aléatoire" : "dans l'ordre";
+    toast(`Sur la TV : ${r.count} photos, ${mode}, ${LABELS[r.slideshow.value] || r.slideshow.value + " min"}. ` +
+          `${r.uploads} envoyée(s), ${r.removed} retirée(s), ${r.seconds} s.`, 7000);
+    await refresh(current.id);
+  } catch (e) { /* déjà affiché */ }
+  finally { clearInterval(poll); $("progress").textContent = ""; $("push").disabled = !current?.photos.length; }
+}
+
+window.addEventListener("pywebviewready", async () => {
+  api = window.pywebview.api;
+  $("new").onclick = async () => { const p = await call("create", "Nouvelle playlist"); await refresh(p.id); $("title").select(); };
+  $("title").onchange = () => setOpt({ name: $("title").value }).then(() => refresh(current.id));
+  $("title").onkeydown = (e) => { if (e.key === "Enter") e.target.blur(); };
+  $("shuffle").onclick = () => setOpt({ shuffle: true });
+  $("ordered").onclick = () => setOpt({ shuffle: false });
+  $("interval").onchange = () => setOpt({ interval: Number($("interval").value) });
+  $("add").onclick = async () => {
+    const r = await call("add_photos", current.id);
+    if (r.errors?.length) toast("Ignorée(s) : " + r.errors.join(" · "), 7000);
+    await refresh(current.id);
+  };
+  $("del").onclick = async () => {
+    if (await ask("Supprimer la playlist ?", `« ${current.name} » sera supprimée de l'app (les photos déjà sur la TV ne bougent pas).`, "Supprimer", true)) {
+      await call("delete", current.id); current = null; await refresh();
+    }
+  };
+  $("push").onclick = async () => { if (await tvStatus()) push(); else toast("TV introuvable : allume-la (le mode Art suffit) puis réessaie.", 6000); };
+  await refresh();
+  tvStatus(); setInterval(tvStatus, 30000);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,194 @@
+"""Playlists : bibliothèque locale de photos + envoi d'une playlist complète sur la TV.
+
+La TV fait ensuite tourner la playlist seule (diaporama natif sur « Mes photos »), Mac éteint.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import json
+import os
+import shutil
+import time
+import uuid
+from pathlib import Path
+from types import SimpleNamespace
+
+from PIL import Image
+from pillow_heif import register_heif_opener
+
+from frame_art import cli
+
+register_heif_opener()  # photos iPhone (.heic)
+
+LIB = Path(os.environ.get("FRAME_PLAYLISTS_HOME", "~/Library/Application Support/FramePlaylists")).expanduser()
+PHOTOS, THUMBS, DB = LIB / "photos", LIB / "thumbs", LIB / "playlists.json"
+# valeurs proposées par le menu Diaporama de la TV (minutes)
+INTERVALS = [3, 15, 60, 180, 720, 1440, 10080]
+
+
+def load() -> dict:
+    try:
+        return json.loads(DB.read_text())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {"playlists": [], "active": None, "pushed_at": None}
+
+
+def save(db: dict) -> None:
+    LIB.mkdir(parents=True, exist_ok=True)
+    tmp = DB.with_suffix(".tmp")
+    tmp.write_text(json.dumps(db, indent=2, ensure_ascii=False))
+    tmp.replace(DB)
+
+
+def get(db: dict, pid: str) -> dict:
+    for p in db["playlists"]:
+        if p["id"] == pid:
+            return p
+    raise KeyError(pid)
+
+
+def create(name: str) -> dict:
+    db = load()
+    p = {"id": uuid.uuid4().hex[:8], "name": name.strip() or "Sans titre", "photos": [], "shuffle": True, "interval": 60}
+    db["playlists"].append(p)
+    save(db)
+    return p
+
+
+def update(pid: str, **fields) -> dict:
+    db = load()
+    p = get(db, pid)
+    for k in ("name", "shuffle", "interval", "photos"):
+        if k in fields:
+            p[k] = fields[k]
+    if p["interval"] not in INTERVALS:
+        raise ValueError(f"intervalle non supporté : {p['interval']}")
+    save(db)
+    return p
+
+
+def delete(pid: str) -> None:
+    db = load()
+    db["playlists"] = [p for p in db["playlists"] if p["id"] != pid]
+    if db.get("active") == pid:
+        db["active"] = None
+    save(db)
+    gc(db)
+
+
+def import_photo(path: str) -> str:
+    """Normalise en JPEG ≤ 4K (ce qui sera envoyé), stocke par SHA-256 : doublons fusionnés."""
+    data = cli.to_jpeg(Path(path))
+    sha = hashlib.sha256(data).hexdigest()
+    PHOTOS.mkdir(parents=True, exist_ok=True)
+    THUMBS.mkdir(parents=True, exist_ok=True)
+    if not (PHOTOS / f"{sha}.jpg").exists():
+        (PHOTOS / f"{sha}.jpg").write_bytes(data)
+        with Image.open(io.BytesIO(data)) as im:
+            im.thumbnail((480, 480))
+            im.save(THUMBS / f"{sha}.jpg", "JPEG", quality=80)
+    return sha
+
+
+def add_photos(pid: str, paths: list[str]) -> tuple[dict, list[str]]:
+    errors, shas = [], []
+    for p in paths:
+        try:
+            shas.append(import_photo(p))
+        except Exception as e:  # fichier illisible : on continue avec les autres
+            errors.append(f"{Path(p).name} : {'format non reconnu' if 'cannot identify' in str(e) else e}")
+    db = load()
+    pl = get(db, pid)
+    for s in shas:
+        if s not in pl["photos"]:
+            pl["photos"].append(s)
+    save(db)
+    return pl, errors
+
+
+def remove_photo(pid: str, sha: str) -> dict:
+    db = load()
+    pl = get(db, pid)
+    pl["photos"] = [s for s in pl["photos"] if s != sha]
+    save(db)
+    gc(db)
+    return pl
+
+
+def gc(db: dict) -> None:
+    """Supprime de la bibliothèque les photos qui ne sont plus dans aucune playlist."""
+    used = {s for p in db["playlists"] for s in p["photos"]}
+    for d in (PHOTOS, THUMBS):
+        if d.is_dir():
+            for f in d.glob("*.jpg"):
+                if f.stem not in used:
+                    f.unlink()
+
+
+def thumb(sha: str) -> str:
+    return "data:image/jpeg;base64," + base64.b64encode((THUMBS / f"{sha}.jpg").read_bytes()).decode()
+
+
+# ---------------------------------------------------------------- TV
+
+def tv_status() -> dict:
+    try:
+        host = cli.resolve_host(SimpleNamespace(host=None))
+        d = cli.check_reachable(host)["device"]
+        return {"online": True, "host": host, "name": d.get("name", "").replace("&quot;", '"')}
+    except cli.Fail as e:
+        return {"online": False, "error": str(e)}
+
+
+def push(pid: str, allow_delete_foreign: bool, log=print) -> dict:
+    """Rend « Mes photos » identique à la playlist, puis lance le diaporama de la TV.
+
+    Retourne {"needs_confirm": [...]} sans rien modifier si des photos non gérées par l'app
+    devraient être supprimées et que l'utilisateur ne l'a pas encore accepté.
+    """
+    db = load()
+    pl = get(db, pid)
+    if not pl["photos"]:
+        raise cli.Fail(cli.EXIT_CONFIG, "La playlist est vide.")
+    art = cli.connect(cli.resolve_host(SimpleNamespace(host=None)))
+    m = cli.load_manifest()
+    on_tv = [i["content_id"] for i in cli.retry(lambda: art.available(cli.MY_PHOTOS), "liste des images")]
+    managed = {v["content_id"] for v in m["images"].values()}
+    foreign = [c for c in on_tv if c not in managed]
+    if foreign and not allow_delete_foreign:
+        return {"needs_confirm": foreign}
+
+    t0 = time.time()
+    cids, uploads = [], 0
+    for i, sha in enumerate(pl["photos"], 1):
+        rec = m["images"].get(sha)
+        if rec and rec["content_id"] in on_tv:
+            cids.append(rec["content_id"])
+            continue
+        data = (PHOTOS / f"{sha}.jpg").read_bytes()
+        log(f"Envoi {i}/{len(pl['photos'])}…")
+        cid = cli.retry(lambda: art.upload(data, file_type="jpg", matte="none", portrait_matte="none"),
+                        "upload", tries=4)
+        m["images"][sha] = {"content_id": cid, "file": f"playlist:{pl['name']}", "uploaded": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        cli.save_manifest(m)  # une coupure en cours d'envoi ne fait rien ré-uploader
+        cids.append(cid)
+        uploads += 1
+
+    stale = [c for c in on_tv if c not in cids]
+    if stale:
+        log(f"Retrait de {len(stale)} photo(s) hors playlist…")
+        cli.retry(lambda: art.delete_list(stale), "suppression")
+        m["images"] = {k: v for k, v in m["images"].items() if v["content_id"] not in stale}
+        cli.save_manifest(m)
+
+    log("Démarrage du diaporama…")
+    cli.retry(lambda: art.select_image(cids[0], show=True), "sélection")
+    cli.retry(lambda: art.set_slideshow_status(pl["interval"], pl["shuffle"], category_id=cli.MY_PHOTOS), "diaporama")
+    s = art.get_slideshow_status()
+
+    db["active"], db["pushed_at"] = pid, time.strftime("%Y-%m-%d %H:%M")
+    save(db)
+    return {"uploads": uploads, "removed": len(stale), "count": len(cids), "seconds": round(time.time() - t0, 1),
+            "slideshow": {"value": s.get("value"), "type": s.get("type")}}

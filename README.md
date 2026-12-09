@@ -7,7 +7,37 @@ Gère automatiquement les images du mode Art d'une **Samsung The Frame**, par p�
 Testé le 2026-12-09 sur une **The Frame 50" 2025 (TQ50LS03FAUXXC)**, firmware
 `p20.T-PTMFDEUC-0100-2103.1`, API Art `6.0.0.0`, depuis macOS (Wi-Fi).
 
-## Installation
+## App « Frame Playlists » (Dock)
+
+Crée des playlists de photos sur le Mac, puis, une fois chez toi, **« Envoyer sur la TV »** :
+- les photos manquantes sont envoyées (converties en JPEG ≤ 4K ; HEIC d'iPhone accepté) ;
+- « Mes photos » est vidée de tout ce qui n'est pas dans la playlist ;
+- le **diaporama de la TV** est lancé, en **aléatoire** ou **dans l'ordre**, avec un intervalle de
+  3 min, 15 min, 1 h, 3 h, 12 h, 1 jour ou 1 semaine.
+
+La TV fait ensuite tourner la playlist **seule** : le Mac n'a pas besoin de rester allumé.
+
+Au premier envoi, l'app trouve les photos qu'elle n'a pas posées elle-même (envoyées depuis le
+téléphone, par exemple). Elle **demande confirmation** en indiquant leur nombre avant de les
+supprimer : la TV ne permet pas de les récupérer en pleine résolution (vignettes 384×216 seulement).
+
+Bibliothèque locale : `~/Library/Application Support/FramePlaylists/` (photos normalisées,
+vignettes, `playlists.json`). Une photo retirée de toutes les playlists est effacée de la
+bibliothèque ; les originaux ne sont jamais touchés.
+
+Construire et installer l'app :
+
+```bash
+cd macos && uv run --project .. python setup.py py2app && cp -R "dist/Frame Playlists.app" /Applications/
+```
+
+Lancer sans empaqueter (développement) :
+
+```bash
+uv run python -m frame_art.app
+```
+
+## Installation (CLI)
 
 ```bash
 uv sync                          # Python 3.12 + samsungtvws + Pillow
@@ -148,5 +178,5 @@ afficher une demande d'accès au « Réseau local » : l'accepter.
 ## Tests
 
 ```bash
-uv run python -m unittest discover -s tests -v
+uv run python -m unittest discover -s tests -v   # 9 tests
 ```

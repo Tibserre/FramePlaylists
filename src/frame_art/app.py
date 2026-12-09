@@ -1,0 +1,93 @@
+"""Frame Playlists : fenêtre native (pywebview) au-dessus du moteur de playlists."""
+from __future__ import annotations
+
+from pathlib import Path
+
+import webview
+
+from frame_art import cli, playlists as P
+
+UI = Path(__file__).parent / "ui" / "index.html"
+IMAGE_TYPES = ("Images (*.jpg;*.jpeg;*.png;*.heic;*.heif;*.webp;*.tif;*.tiff;*.bmp;*.gif)",)
+
+
+def safe(fn):
+    """Toute erreur revient au JS sous forme {"error": ...} au lieu d'une promesse rejetée muette."""
+    def wrapper(*a, **kw):
+        try:
+            return fn(*a, **kw)
+        except cli.Fail as e:
+            return {"error": str(e)}
+        except Exception as e:
+            return {"error": f"{type(e).__name__} : {e}"}
+    wrapper.__name__ = fn.__name__
+    return wrapper
+
+
+class Api:
+    def __init__(self):
+        self.window = None
+        self.progress = ""
+
+    @safe
+    def state(self):
+        db = P.load()
+        return {"playlists": [{"id": p["id"], "name": p["name"], "count": len(p["photos"])} for p in db["playlists"]],
+                "active": db.get("active"), "pushed_at": db.get("pushed_at"), "intervals": P.INTERVALS}
+
+    @safe
+    def playlist(self, pid):
+        p = P.get(P.load(), pid)
+        return {**p, "thumbs": [{"sha": s, "src": P.thumb(s)} for s in p["photos"]]}
+
+    @safe
+    def create(self, name):
+        return P.create(name)
+
+    @safe
+    def update(self, pid, fields):
+        return P.update(pid, **fields)
+
+    @safe
+    def delete(self, pid):
+        P.delete(pid)
+        return {}
+
+    @safe
+    def add_photos(self, pid):
+        paths = self.window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True, file_types=IMAGE_TYPES)
+        if not paths:
+            return {"cancelled": True}
+        _, errors = P.add_photos(pid, list(paths))
+        return {"errors": errors}
+
+    @safe
+    def remove_photo(self, pid, sha):
+        P.remove_photo(pid, sha)
+        return {}
+
+    @safe
+    def tv_status(self):
+        return P.tv_status()
+
+    def get_progress(self):
+        return self.progress
+
+    @safe
+    def push(self, pid, confirm_delete):
+        self.progress = "Connexion à la TV…"
+        try:
+            return P.push(pid, confirm_delete, log=lambda msg: setattr(self, "progress", msg))
+        finally:
+            self.progress = ""
+
+
+def main():
+    api = Api()
+    api.window = webview.create_window("Frame Playlists", url=str(UI), js_api=api, width=1120, height=760,
+                                       min_size=(820, 560), background_color="#f5f4f1")
+    webview.start()
+
+
+if __name__ == "__main__":
+    main()

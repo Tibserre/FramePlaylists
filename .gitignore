@@ -6,3 +6,5 @@ frame.toml
 images/
 # le token vit dans ~/.config/frame-art/, jamais ici
 token
+macos/build/
+macos/dist/
