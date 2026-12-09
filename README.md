@@ -9,7 +9,8 @@ Testé le 2026-12-09 sur une **The Frame 50" 2025 (TQ50LS03FAUXXC)**, firmware
 
 ## App « Frame Playlists » (Dock)
 
-Crée des playlists de photos sur le Mac, puis, une fois chez toi, **« Envoyer sur la TV »** :
+Crée des playlists de photos sur le Mac (bouton « Ajouter des photos… » ou glisser-déposer depuis
+Photos ou le Finder), puis, une fois chez toi, **« Envoyer sur la TV »** :
 - les photos manquantes sont envoyées (converties en JPEG ≤ 4K ; HEIC d'iPhone accepté) ;
 - « Mes photos » est vidée de tout ce qui n'est pas dans la playlist ;
 - le **diaporama de la TV** est lancé, en **aléatoire** ou **dans l'ordre**, avec un intervalle de

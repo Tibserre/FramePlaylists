@@ -1,6 +1,8 @@
 """Frame Playlists : fenêtre native (pywebview) au-dessus du moteur de playlists."""
 from __future__ import annotations
 
+import base64
+import tempfile
 from pathlib import Path
 
 import webview
@@ -8,6 +10,7 @@ import webview
 from frame_art import cli, playlists as P
 
 UI = Path(__file__).parent / "ui" / "index.html"
+MAX_DROP = 200 * 1024 * 1024  # garde-fou : un fichier déposé au-delà est refusé
 IMAGE_TYPES = ("Images (*.jpg;*.jpeg;*.png;*.heic;*.heif;*.webp;*.tif;*.tiff;*.bmp;*.gif)",)
 
 
@@ -60,6 +63,18 @@ class Api:
             return {"cancelled": True}
         _, errors = P.add_photos(pid, list(paths))
         return {"errors": errors}
+
+    @safe
+    def add_photo_data(self, pid, name, b64):
+        """Photo glissée-déposée (Photos, Finder…) : le JS envoie ses octets, on passe par un fichier temporaire."""
+        if len(b64) > MAX_DROP * 4 // 3:
+            return {"errors": [f"{name} : fichier trop gros"]}
+        suffix = Path(str(name)).suffix.lower()[:6] or ".jpg"
+        with tempfile.TemporaryDirectory() as d:
+            tmp = Path(d) / f"drop{suffix}"
+            tmp.write_bytes(base64.b64decode(b64))
+            _, errors = P.add_photos(pid, [str(tmp)])
+        return {"errors": [e.replace(tmp.name, str(name)) for e in errors]}
 
     @safe
     def remove_photo(self, pid, sha):
