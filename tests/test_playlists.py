@@ -157,3 +157,25 @@ class PushTest(unittest.TestCase):
         self.assertEqual(seen[3], {"step": "upload", "done": 1, "total": 2, "sha": pl["photos"][1]})
         r = P.push(pl["id"], False)  # second envoi : rien à faire
         self.assertEqual((r["uploads"], r["removed"]), (0, 0))
+
+    def test_pair_steps_and_friendly_errors(self):
+        real = P.cli.check_reachable
+        P.cli.check_reachable = lambda host: {"device": {"name": "Frame"}}
+        try:
+            seen = []
+            self.assertEqual(P.pair(progress=lambda **kw: seen.append(kw["step"])), {"name": "Frame", "host": "tv"})
+            self.assertEqual(seen, ["find", "allow"])
+
+            def refuse(host):
+                raise P.cli.Fail(P.cli.EXIT_UNAUTHORIZED, "frame-art pair")
+            P.cli.connect = refuse
+            with self.assertRaisesRegex(P.cli.Fail, "autorisation"):
+                P.pair()
+
+            def lost(args):
+                raise P.cli.Fail(P.cli.EXIT_UNREACHABLE, "aucune Frame")
+            P.cli.resolve_host = lost
+            with self.assertRaisesRegex(P.cli.Fail, "introuvable"):
+                P.pair()
+        finally:
+            P.cli.check_reachable = real

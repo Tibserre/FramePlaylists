@@ -121,7 +121,7 @@
   @keyframes rise { from { opacity: 0; transform: translateY(12px) scale(.98); } }
   dialog::backdrop { background: color-mix(in srgb, var(--chrome) 62%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   dialog h2 { margin: 0 0 4px; font-size: 20px; font-weight: 680; letter-spacing: -.02em; }
-  dialog p { margin: 0 0 10px; color: var(--muted); }
+  dialog p { margin: 0 0 10px; color: var(--muted); white-space: pre-line; }
   dialog .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
   dialog .actions:empty { display: none; }
   #sheet { width: min(560px, calc(100vw - 40px)); }
@@ -222,6 +222,7 @@
   <section id="scroll" aria-label="Photos de la playlist"><div id="grid"></div></section>
   <footer>
     <span id="tv" role="status"><span class="dot"></span>Recherche de la TV…</span>
+    <button id="pair" type="button" hidden>Connecter la télé</button>
     <span class="spacer"></span>
     <button id="push" class="primary" type="button" disabled>Envoyer sur la TV<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
   </footer>
@@ -264,9 +265,9 @@ function toast(msg, ms = 3500) {
   clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove("show"), ms);
 }
 
-function ask(title, text, okLabel, danger = false) {
+function ask(title, text, okLabel, danger = false, cancelLabel = "Annuler") {
   return new Promise((resolve) => {
-    $("dlg-title").textContent = title; $("dlg-text").textContent = text;
+    $("dlg-title").textContent = title; $("dlg-text").textContent = text; $("dlg-cancel").textContent = cancelLabel;
     const ok = $("dlg-ok"); ok.textContent = okLabel; ok.classList.toggle("danger", danger);
     const dlg = $("dlg");
     const done = (v) => { dlg.close(); resolve(v); };
@@ -368,10 +369,51 @@ async function tvStatus() {
   const s = await api.tv_status();
   // textContent : le nom de la TV vient du réseau, jamais interprété comme du HTML
   const tv = $("tv"), dot = document.createElement("span");
-  dot.className = "dot " + (s.online ? "on" : "off");
-  tv.replaceChildren(dot, s.online ? `${s.name} · ${s.host}` : "TV introuvable : allume-la ou passe en mode Art");
+  dot.className = "dot " + (s.online && s.paired ? "on" : s.online ? "" : "off");
+  tv.replaceChildren(dot, !s.online ? "TV introuvable : allume-la ou passe en mode Art"
+                          : s.paired ? `${s.name} · ${s.host}` : `${s.name} trouvée, pas encore connectée`);
   tv.title = s.error || "";
-  return s.online;
+  $("pair").hidden = s.paired;
+  return s;
+}
+
+// ------------------------------------------------------------ première connexion à la télé
+
+const PAIR_INTRO = "La première fois, la télé doit autoriser cette app. Ça prend une minute :\n\n" +
+  "1. Allume ta Frame (le mode Art suffit).\n" +
+  "2. Vérifie que le Mac est sur le même Wi-Fi qu'elle.\n" +
+  "3. Garde la télécommande en main : une demande va s'afficher sur la télé.\n\n" +
+  "Si macOS demande l'accès au réseau local, accepte : c'est ce qui permet de trouver la télé.";
+
+// Résout à true une fois la télé connectée (feuille fermée par l'utilisateur), false sinon.
+async function connectTV(intro = true) {
+  if (working) return false;
+  if (intro && !(await ask("Connecter ta télé", PAIR_INTRO, "Connecter", false, "Plus tard"))) return false;
+  working = true;
+  const run = sheet.open({ title: "Connexion à ta télé", sub: "À faire une seule fois",
+    steps: [["find", "Recherche de la télé sur le Wi-Fi"], ["allow", "Autorisation sur la télé"]], note: "" });
+  sheet.step("find");
+  const poll = setInterval(async () => {
+    let p; try { p = await api.get_progress(); } catch (e) { return; }
+    if (sheet.run !== run || p?.step !== "allow") return;
+    sheet.step("allow", "regarde ta télé");
+    $("sheet-sub").textContent = p.name ? `${p.name} trouvée` : "Télé trouvée";
+    sheet.note("Une demande s'affiche sur la télé : choisis « Autoriser » avec la télécommande. Tu as 30 secondes.", "warn");
+  }, 300);
+  let r;
+  try { r = await api.pair(); } catch (e) { r = { error: String(e?.message || e) }; }
+  clearInterval(poll); working = false;
+  try { await tvStatus(); } catch (e) { /* le voyant se mettra à jour au prochain tour */ }
+  return new Promise((resolve) => {
+    if (!r || r.error) {
+      sheet.finish({ ok: false, title: "La télé n'est pas connectée", note: r?.error || "Erreur inconnue", noteClass: "error",
+        actions: [["Fermer", () => { sheet.close(); resolve(false); }], ["Réessayer", () => { sheet.close(); resolve(connectTV(false)); }, true]] });
+    } else {
+      sheet.detail("allow", "autorisée");
+      sheet.finish({ ok: true, title: "Télé connectée", sub: `${r.name} · ${r.host}`,
+        note: "C'est fait pour de bon : tu peux maintenant envoyer une playlist.", actions: [["Terminé", () => { sheet.close(); resolve(true); }, true]] });
+    }
+  });
 }
 
 // ------------------------------------------------------------ feuille de progression
@@ -628,12 +670,19 @@ window.addEventListener("pywebviewready", async () => {
   };
   $("push").onclick = async () => {
     $("push").disabled = true;
-    try { if (await tvStatus()) await push(); else toast("TV introuvable : allume-la (le mode Art suffit) puis réessaie.", 6000); }
+    try {
+      const s = await tvStatus();
+      if (!s.online) toast("TV introuvable : allume-la (le mode Art suffit) puis réessaie.", 6000);
+      else if (s.paired || await connectTV()) await push();
+    }
     finally { $("push").disabled = !current?.photos?.length; }
   };
   $("updates").onclick = () => api.check_updates();
+  $("pair").onclick = () => connectTV();
   await refresh();
-  tvStatus(); setInterval(tvStatus, 30000);
+  // premier lancement : on propose tout de suite de connecter la télé
+  tvStatus().then((s) => { if (!s.paired) connectTV(); });
+  setInterval(() => { if (!working) tvStatus(); }, 30000);
   // Sparkle démarre juste après la fenêtre : on relit un peu plus tard pour afficher le lien
   const about = async () => { const a = await api.about(); $("version").textContent = `v${a.version}`; $("updates").hidden = !a.updater; };
   about(); setTimeout(about, 3000);

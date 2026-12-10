@@ -118,6 +118,14 @@ class Api:
             self.progress = {}
 
     @safe
+    def pair(self):
+        self.progress = {"step": "find"}
+        try:
+            return P.pair(progress=lambda **kw: setattr(self, "progress", kw))
+        finally:
+            self.progress = {}
+
+    @safe
     def about(self):
         return {"version": __version__, "updater": updater.available()}
 

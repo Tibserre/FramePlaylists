@@ -188,12 +188,34 @@ def thumb(sha: str) -> str:
 # ---------------------------------------------------------------- TV
 
 def tv_status() -> dict:
+    paired = cli.TOKEN.exists()  # faux tant que la TV n'a jamais autorisé l'app
     try:
         host = cli.resolve_host(SimpleNamespace(host=None))
         d = cli.check_reachable(host)["device"]
-        return {"online": True, "host": host, "name": d.get("name", "").replace("&quot;", '"')}
+        return {"online": True, "paired": paired, "host": host, "name": d.get("name", "").replace("&quot;", '"')}
     except cli.Fail as e:
-        return {"online": False, "error": str(e)}
+        return {"online": False, "paired": paired, "error": str(e)}
+
+
+def pair(progress=lambda **kw: None) -> dict:
+    """Première connexion : trouve la TV, puis lui fait afficher la demande d'autorisation (30 s pour accepter)."""
+    progress(step="find")
+    try:
+        host = cli.resolve_host(SimpleNamespace(host=None))
+        name = cli.check_reachable(host)["device"].get("name", "").replace("&quot;", '"')
+    except cli.Fail:
+        raise cli.Fail(cli.EXIT_UNREACHABLE, "Télé introuvable. Vérifie qu'elle est allumée (le mode Art suffit) "
+                       "et que le Mac est sur le même Wi-Fi qu'elle.")
+    progress(step="allow", name=name)
+    try:
+        cli.connect(host)
+    except cli.Fail as e:
+        if e.code != cli.EXIT_UNAUTHORIZED:
+            raise
+        raise cli.Fail(e.code, "La télé n'a pas donné son autorisation : demande refusée, ou restée sans réponse "
+                       "plus de 30 secondes. Si tu as refusé par erreur, va sur la télé dans Paramètres > Connexion > "
+                       "Gestionnaire de périphériques externes > Liste des appareils, et autorise « FrameArt ».")
+    return {"name": name, "host": host}
 
 
 def push(pid: str, allow_delete_foreign: bool, progress=lambda **kw: None) -> dict:
