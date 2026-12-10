@@ -11,6 +11,7 @@ import ipaddress
 import json
 import os
 import re
+import sys
 import threading
 import time
 import uuid
@@ -25,7 +26,15 @@ from frame_art import cli
 
 register_heif_opener()  # photos iPhone (.heic)
 
-LIB = Path(os.environ.get("FRAME_PLAYLISTS_HOME", "~/Library/Application Support/FramePlaylists")).expanduser()
+def user_dir(mac: str, xdg: str, fallback: str) -> Path:
+    """Dossier de l'app selon le système : ~/Library/… sur Mac, la convention XDG ailleurs (Linux, Raspberry Pi)."""
+    if sys.platform == "darwin":
+        return Path(mac).expanduser() / "FramePlaylists"
+    return Path(os.environ.get(xdg) or fallback).expanduser() / "FramePlaylists"
+
+
+LIB = Path(os.environ["FRAME_PLAYLISTS_HOME"]).expanduser() if os.environ.get("FRAME_PLAYLISTS_HOME") \
+    else user_dir("~/Library/Application Support", "XDG_DATA_HOME", "~/.local/share")
 PHOTOS, THUMBS, DB = LIB / "photos", LIB / "thumbs", LIB / "playlists.json"
 # valeurs proposées par le menu Diaporama de la TV (minutes)
 INTERVALS = [3, 15, 60, 180, 720, 1440, 10080]

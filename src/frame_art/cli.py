@@ -299,6 +299,15 @@ def load_manifest() -> dict:
         return {"images": {}}
 
 
+def save_private_json(path: Path, data) -> None:
+    """Écrit un fichier de secrets (clés, mot de passe haché) : créé lisible par l'utilisateur seul, écriture atomique."""
+    STATE_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
+    tmp = path.with_suffix(".tmp")
+    with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False)
+    tmp.replace(path)
+
+
 def save_manifest(m: dict) -> None:
     STATE_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
     tmp = MANIFEST.with_suffix(".tmp")
@@ -511,6 +520,13 @@ def main(argv=None) -> int:
     s.add_argument("--prune", action="store_true", help="supprime les images uploadées par frame-art hors période")
     sub.add_parser("rotate", help="affiche l'image suivante de la période")
     sub.add_parser("list", help="images, content_id, période")
+    s = sub.add_parser("serve", help="mode serveur : l'interface sur le réseau local, protégée par mot de passe")
+    s.add_argument("--bind", help="adresse IP locale d'écoute (défaut : celle de cette machine sur le réseau)")
+    s.add_argument("--port", type=int, default=8765)
+    s.add_argument("--cert", help="certificat TLS (PEM) pour servir en HTTPS")
+    s.add_argument("--key", help="clé privée du certificat")
+    s.add_argument("--allow-host", action="append", help="nom supplémentaire sous lequel le serveur est joint (ex. frame.maison)")
+    s.add_argument("--reset-password", action="store_true", help="génère un nouveau mot de passe")
     args = ap.parse_args(argv)
     if args.date:
         os.environ["FRAME_ART_DATE"] = args.date
@@ -521,6 +537,9 @@ def main(argv=None) -> int:
         except tomllib.TOMLDecodeError:
             pass
     try:
+        if args.cmd == "serve":
+            from frame_art import server  # import tardif : le serveur n'est pas chargé pour les autres commandes
+            return server.serve(args)
         return {"doctor": cmd_doctor, "pair": cmd_pair, "sync": cmd_sync,
                 "rotate": cmd_rotate, "list": cmd_list}[args.cmd](args, cfg_path)
     except Fail as e:

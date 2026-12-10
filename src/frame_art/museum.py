@@ -17,6 +17,7 @@ import io
 import itertools
 import json
 import os
+import re
 import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -36,7 +37,8 @@ PAGE = 100                       # tableaux demandés à chaque musée par page,
 AIC, CMA, NGA = "Art Institute of Chicago", "Cleveland Museum of Art", "National Gallery of Art"
 AIC_API = "https://api.artic.edu/api/v1/artworks/search"
 AIC_IIIF = "https://www.artic.edu/iiif/2/{}/full/{},/0/default.jpg"
-AIC_MAX_W = 3000  # largeur maximale servie par le musée
+# Chicago n'autorise que certaines largeurs (api.artic.edu/docs) : 843 conseillée, 1686 au plus pour le domaine public.
+AIC_PREVIEW_W, AIC_MAX_W = 843, 1686
 CMA_API = "https://openaccess-api.clevelandart.org/api/artworks/"
 NGA_IIIF = "https://api.nga.gov/iiif/{}/full/{},/0/default.jpg"
 NGA_INDEX = Path(__file__).parent / "data" / "nga.json"  # construit par macos/nga_index.py
@@ -120,7 +122,8 @@ COVERS = {
     "XXe siècle": "aic-18ab0c35-e35c-0216-9afd-f93357920db1",
 }
 
-CACHE = Path(os.environ.get("FRAME_PLAYLISTS_CACHE", "~/Library/Caches/FramePlaylists")).expanduser()
+CACHE = Path(os.environ["FRAME_PLAYLISTS_CACHE"]).expanduser() if os.environ.get("FRAME_PLAYLISTS_CACHE") \
+    else P.user_dir("~/Library/Caches", "XDG_CACHE_HOME", "~/.cache")
 API_TTL = 7 * 86400     # une réponse de musée sert une semaine
 MAX_THUMBS = 3000       # vignettes gardées sur disque (environ 100 Mo au plus)
 MAX_CMA_REQUESTS = 6    # Cleveland n'a pas de « OU » : une requête par combinaison style × sujet
@@ -145,8 +148,8 @@ def caption(title, artist, date, source) -> str:
 
 
 def aic_images(image_id: str, width: int = AIC_MAX_W) -> dict:
-    return {"small": AIC_IIIF.format(image_id, 400), "big": AIC_IIIF.format(image_id, 1200),
-            "full": AIC_IIIF.format(image_id, min(AIC_MAX_W, width))}
+    return {"small": AIC_IIIF.format(image_id, 400), "big": AIC_IIIF.format(image_id, AIC_PREVIEW_W),
+            "full": AIC_IIIF.format(image_id, AIC_MAX_W if width >= AIC_MAX_W else 1200)}
 
 
 def work(wid, title, artist, date, source, tags, images) -> dict:
@@ -257,6 +260,45 @@ def cma_search(q, styles, periods, subjects, page) -> tuple[list[dict], bool]:
                                 {"small": web["url"], "big": web["url"], "full": full["url"]}))
         lists.append(out)
     return interleave(lists), more
+
+
+# ---------------------------------------------------------------- clés d'API de l'utilisateur
+
+KEYS = cli.STATE_DIR / "api_keys.json"  # à côté du jeton de la TV, lisible par l'utilisateur seul
+# Services qui demandent une clé personnelle : identifiant -> {"name", "url" (où obtenir la clé), "note"}.
+SERVICES: dict[str, dict] = {}
+
+
+def load_keys() -> dict:
+    try:
+        return json.loads(KEYS.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def api_key(service: str) -> str:
+    return load_keys().get(service, "")
+
+
+def services() -> list[dict]:
+    """Pour la page Paramètres : dit si une clé est enregistrée, sans jamais la renvoyer à l'interface."""
+    keys = load_keys()
+    return [{"id": i, **s, "set": bool(keys.get(i))} for i, s in SERVICES.items()]
+
+
+def set_key(service: str, value: str) -> None:
+    """Enregistre la clé d'un service ; une valeur vide la supprime."""
+    if service not in SERVICES:
+        raise cli.Fail(cli.EXIT_CONFIG, "Service inconnu.")
+    value = str(value or "").strip()
+    if value and not re.fullmatch(r"[\x21-\x7e]{8,200}", value):
+        raise cli.Fail(cli.EXIT_CONFIG, "Cette clé n'a pas la forme attendue (8 à 200 caractères, sans espace).")
+    keys = load_keys()
+    keys.pop(service, None)
+    if value:
+        keys[service] = value
+    cli.save_private_json(KEYS, keys)
+    _found.clear()  # les recherches mémorisées ne tenaient pas compte de cette source
 
 
 def nga_images(uuid: str, width: int = 3840) -> dict:

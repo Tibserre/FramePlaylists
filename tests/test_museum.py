@@ -59,6 +59,31 @@ class MuseumTest(unittest.TestCase):
             with self.assertRaises(cli.Fail):
                 museum.fetch("x", "small")
 
+    def test_api_keys_are_private_and_never_returned(self):
+        museum.SERVICES["demo"] = {"name": "Démo", "url": "https://example.org", "note": ""}
+        try:
+            for bad in ("court", "avec espace dedans", "x" * 201, "clé-accentuée-é"):
+                with self.assertRaises(cli.Fail, msg=bad):
+                    museum.set_key("demo", bad)
+            with self.assertRaises(cli.Fail):
+                museum.set_key("inconnu", "abcdefgh1234")
+            museum.set_key("demo", "  abcdefgh1234  ")
+            self.assertEqual(museum.api_key("demo"), "abcdefgh1234")
+            self.assertEqual(museum.KEYS.stat().st_mode & 0o777, 0o600)
+            self.assertNotIn("abcdefgh1234", str(museum.services()))
+            self.assertTrue(museum.services()[0]["set"])
+            museum.set_key("demo", "")
+            self.assertFalse(museum.services()[0]["set"])
+        finally:
+            del museum.SERVICES["demo"]
+
+    def test_chicago_images_use_only_the_sizes_the_museum_allows(self):
+        allowed = {"400", "843", "1200", "1686"}
+        for width in (1600, 1686, 3000, 9000):
+            for url in museum.aic_images("x", width).values():
+                self.assertIn(url.split("/full/")[1].split(",")[0], allowed)
+        self.assertIn("/1686,/", museum.aic_images("x", 5000)["full"])
+
     def test_washington_is_searched_in_the_embedded_index(self):
         works, more = museum.nga_search("", ["Impressionnisme"], ["XIXe siècle"], ["Paysages"], 1)
         self.assertTrue(works and all(w["source"] == museum.NGA and "Impressionnisme" in w["tags"] for w in works))

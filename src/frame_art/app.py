@@ -3,9 +3,8 @@ from __future__ import annotations
 
 import base64
 import tempfile
+import webbrowser
 from pathlib import Path
-
-import webview
 
 from frame_art import __version__, cli, museum, playlists as P, updater
 
@@ -62,6 +61,7 @@ class Api:
     def pick_photos(self):
         """Ouvre le sélecteur de fichiers. Les chemins restent côté Python : le JS ne reçoit que les noms
         et importe ensuite photo par photo avec import_picked, pour afficher la progression."""
+        import webview  # seulement dans l'app de bureau : le mode serveur n'a pas de fenêtre
         paths = self.window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True, file_types=IMAGE_TYPES)
         self.picked = list(paths or [])
         return {"names": [Path(p).name for p in self.picked]}
@@ -160,6 +160,20 @@ class Api:
             self.progress = {}
 
     @safe
+    def services(self):
+        return museum.services()
+
+    @safe
+    def set_key(self, service, value):
+        museum.set_key(service, value)
+        return {}
+
+    @safe
+    def open_key_page(self, service):
+        webbrowser.open(museum.SERVICES[service]["url"])  # l'adresse vient de l'app, jamais de l'interface
+        return {}
+
+    @safe
     def about(self):
         return {"version": __version__, "updater": updater.available()}
 
@@ -170,6 +184,7 @@ class Api:
 
 
 def main():
+    import webview
     api = Api()
     api.window = webview.create_window("Frame Playlists", url=str(UI), js_api=api, width=1120, height=760,
                                        min_size=(820, 560), background_color="#f3f1f6")

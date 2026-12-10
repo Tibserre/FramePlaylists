@@ -60,7 +60,7 @@
   .lists .meta { color: var(--faint); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
   .live { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px; color: #16151a; background: var(--aurora); }
   #new { margin: 8px 0 0; display: flex; align-items: center; justify-content: center; gap: 6px; background: transparent; border-style: dashed; color: var(--muted); }
-  .about { margin: 10px 10px 0; font-size: 11px; color: var(--faint); display: flex; gap: 6px; align-items: center; }
+  .about { margin: 10px 10px 0; font-size: 11px; color: var(--faint); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
   .about button { padding: 0; border: none; background: none; color: var(--muted); font-size: 11px; text-decoration: underline; text-underline-offset: 2px; }
   .about button:hover { background: none; color: var(--ink); }
 
@@ -168,6 +168,21 @@
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #tv { border: none; cursor: pointer; }
   #tv:hover:not(:disabled) { background: var(--hover); }
+  #plan-list { margin: 6px -10px 10px; }
+  #plan-list li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
+  #plan-list li button { width: auto; flex: none; color: var(--muted); }
+  #plan-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-top: 1px solid var(--line); padding-top: 14px; }
+  #plan-form select { flex: 1; min-width: 0; }
+  #plan-time { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 10px; }
+  #plan-days button { padding: 5px 9px; }
+  #plan-note { min-height: 18px; margin: 10px 0 0; font-size: 12px; }
+  .service { border-top: 1px solid var(--line); padding: 12px 0; }
+  .service strong { display: block; }
+  .service small { display: block; color: var(--muted); margin: 2px 0 8px; }
+  .service div { display: flex; gap: 8px; align-items: center; }
+  .service input { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--soft); border-radius: 10px; padding: 8px 12px; -webkit-user-select: text; user-select: text; }
+  .service .set { flex: 1; color: var(--ok); font-size: 13px; font-weight: 600; }
+  #settings-note { min-height: 18px; margin: 4px 0 0; font-size: 12px; }
   #tvdlg-list { margin: 6px -10px 10px; }
   #tvdlg-list .badge { font-size: 11px; font-weight: 600; color: var(--ok); }
   #tvdlg-form label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
@@ -269,7 +284,7 @@
   <button id="new" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Nouvelle playlist</button>
   <h1 class="second">Explorer</h1>
   <ul class="lists"><li><button id="explore" type="button"><span class="name">Tableaux de musées</span></button></li></ul>
-  <div class="about"><span id="version"></span><button id="updates" type="button" hidden>Rechercher une mise à jour</button></div>
+  <div class="about"><span id="version"></span><button id="updates" type="button" hidden>Rechercher une mise à jour</button><button id="settings-open" type="button" hidden>Paramètres</button><button id="plan-open" type="button" hidden>Programmation</button><button id="logout" type="button" hidden>Se déconnecter</button></div>
 </aside>
 
 <main class="none">
@@ -321,6 +336,29 @@
 </dialog>
 
 <!-- explorer : un tableau en grand, à ajouter à une playlist -->
+<dialog id="plan" aria-labelledby="plan-title" tabindex="-1">
+  <h2 id="plan-title">Programmation</h2>
+  <p>Le serveur envoie la playlist sur la télé à l'heure choisie. La télé doit être allumée (le mode Art suffit).</p>
+  <ul id="plan-list" class="lists"></ul>
+  <form id="plan-form">
+    <select id="plan-pl" aria-label="Playlist"></select>
+    <input id="plan-time" type="time" value="08:00" required aria-label="Heure">
+    <div id="plan-days" class="seg" role="group" aria-label="Jours"></div>
+    <button type="submit">Ajouter</button>
+  </form>
+  <p id="plan-note" role="status"></p>
+  <div class="actions"><button type="button" id="plan-close" class="primary">Fermer</button></div>
+</dialog>
+<input id="file" type="file" accept="image/*,.heic,.heif" multiple hidden>
+
+<dialog id="settings" aria-labelledby="settings-title" tabindex="-1">
+  <h2 id="settings-title">Paramètres</h2>
+  <p>Certaines collections demandent une clé personnelle, gratuite. Elle reste sur cet appareil et n'est envoyée qu'au service concerné.</p>
+  <div id="settings-list"></div>
+  <p id="settings-note" role="status"></p>
+  <div class="actions"><button type="button" id="settings-close" class="primary">Fermer</button></div>
+</dialog>
+
 <dialog id="tvdlg" aria-labelledby="tvdlg-title" tabindex="-1">
   <h2 id="tvdlg-title">Ta télé</h2>
   <p id="tvdlg-sub" role="status"></p>
@@ -769,6 +807,79 @@ async function tvStatus() {
   return s;
 }
 
+// ------------------------------------------------------------ mode serveur : programmation
+
+const DAYS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
+let planRules = [];
+
+async function renderPlan(note) {
+  const r = await api.schedule_get().catch(() => ({})), ul = $("plan-list");
+  planRules = r.rules || []; ul.replaceChildren();
+  const names = Object.fromEntries(state.playlists.map((p) => [p.id, p.name]));
+  planRules.forEach((rule, i) => {
+    const li = document.createElement("li"), del = Object.assign(document.createElement("button"), { type: "button", textContent: "Retirer" });
+    li.innerHTML = `<span class="name"></span><span class="meta"></span>`;
+    li.querySelector(".name").textContent = `${rule.time} · ${names[rule.playlist] || "playlist supprimée"}`;
+    li.querySelector(".meta").textContent = rule.days.length === 7 ? "tous les jours" : rule.days.map((d) => DAYS[d]).join(", ");
+    del.onclick = () => savePlan(planRules.filter((_, j) => j !== i));
+    li.append(del); ul.append(li);
+  });
+  $("plan-pl").replaceChildren(...state.playlists.map((p) => Object.assign(document.createElement("option"), { value: p.id, textContent: p.name })));
+  $("plan-note").textContent = note ?? (r.error || (r.last ? `Dernier envoi programmé le ${r.last.at} : ${r.last.error || "réussi"}` : planRules.length ? "" : "Aucune programmation pour l'instant."));
+}
+
+async function savePlan(rules) {
+  const r = await api.schedule_set(rules).catch((e) => ({ error: String(e?.message || e) }));
+  renderPlan(r?.error);
+}
+
+function setupServer() {  // boutons et comportements propres au mode serveur
+  $("plan-open").hidden = $("logout").hidden = false;
+  $("plan-days").replaceChildren(...DAYS.map((d, i) => { const b = Object.assign(document.createElement("button"), { type: "button", textContent: d }); b.dataset.day = i; b.setAttribute("aria-pressed", "true"); b.onclick = () => b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); return b; }));
+  $("plan-open").onclick = async () => { await renderPlan(); const d = $("plan"); d.showModal(); d.focus(); };
+  $("plan-close").onclick = () => $("plan").close();
+  $("plan-form").onsubmit = (e) => {
+    e.preventDefault();
+    const days = [...$("plan-days").children].filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => Number(b.dataset.day));
+    if (!$("plan-pl").value || !days.length) { $("plan-note").textContent = "Choisis une playlist et au moins un jour."; return; }
+    savePlan([...planRules, { playlist: $("plan-pl").value, time: $("plan-time").value, days }]);
+  };
+  $("logout").onclick = async () => { await fetch("/logout", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "FramePlaylists" }, body: "null" }); location.reload(); };
+  // pas de sélecteur de fichiers natif à distance : celui du navigateur, puis le même chemin que le glisser-déposer
+  $("file").onchange = () => { importFiles([...$("file").files]); $("file").value = ""; };
+  $("add").onclick = () => $("file").click();
+}
+
+// ------------------------------------------------------------ paramètres : clés d'API
+
+async function renderSettings(note = "") {
+  const list = await api.services().catch(() => []), box = $("settings-list");
+  $("settings-open").hidden = !list.length;
+  $("settings-note").textContent = note; box.replaceChildren();
+  for (const s of Array.isArray(list) ? list : []) {
+    const el = document.createElement("section"); el.className = "service";
+    el.innerHTML = `<strong></strong><small></small><div></div>`;
+    el.querySelector("strong").textContent = s.name; el.querySelector("small").textContent = s.note;
+    const row = el.querySelector("div"), btn = (label, fn) => { const b = Object.assign(document.createElement("button"), { type: "button", textContent: label }); b.onclick = fn; return b; };
+    const save = async (value) => {
+      const r = await api.set_key(s.id, value).catch((e) => ({ error: String(e?.message || e) }));
+      if (r?.error) { $("settings-note").textContent = r.error; return; }
+      facets = null; await renderSettings(value ? `Clé ${s.name} enregistrée.` : `Clé ${s.name} supprimée.`);
+    };
+    if (s.set) {
+      const ok = Object.assign(document.createElement("span"), { className: "set", textContent: "Clé enregistrée" });
+      row.append(ok, btn("Supprimer", () => save("")));
+    } else {
+      // type password : la clé n'apparaît pas à l'écran, et l'app ne la renvoie jamais à l'interface
+      const input = Object.assign(document.createElement("input"), { type: "password", placeholder: "Colle ta clé ici", maxLength: 200, spellcheck: false, autocomplete: "off" });
+      input.setAttribute("aria-label", `Clé ${s.name}`);
+      input.onkeydown = (e) => { if (e.key === "Enter" && input.value.trim()) save(input.value.trim()); };
+      row.append(input, btn("Enregistrer", () => input.value.trim() && save(input.value.trim())), btn("Obtenir une clé", () => window.FRAME_SERVER ? window.open(s.url, "_blank", "noopener") : api.open_key_page(s.id)));
+    }
+    box.append(el);
+  }
+}
+
 // ------------------------------------------------------------ choix de la télé, reconnexion
 
 async function scanTV() {
@@ -1081,10 +1192,14 @@ window.addEventListener("drop", (e) => {
   if (!current || current.loading !== undefined) { toast("Crée d'abord une playlist, puis glisse tes photos dedans."); return; }
   const files = [...(e.dataTransfer?.files || [])];
   if (!files.length) { toast("Aucun fichier reçu. Depuis Photos, glisse les vignettes elles-mêmes, ou exporte-les d'abord."); return; }
-  // aperçu immédiat (WebKit lit aussi le HEIC), remplacé par la vraie vignette une fois la photo convertie
+  importFiles(files);
+});
+
+// aperçu immédiat (WebKit lit aussi le HEIC), remplacé par la vraie vignette une fois la photo convertie
+function importFiles(files) {
   importPhotos(files.map((f) => ({ name: f.name || "photo.jpg", preview: URL.createObjectURL(f),
     load: async () => api.import_data(f.name || "photo.jpg", await toBase64(f)) })));
-});
+}
 
 window.addEventListener("pywebviewready", async () => {
   api = window.pywebview.api;
@@ -1115,6 +1230,9 @@ window.addEventListener("pywebviewready", async () => {
   $("updates").onclick = () => api.check_updates();
   $("pair").onclick = () => connectTV();
   $("tv").onclick = () => openTV();
+  $("settings-open").onclick = async () => { await renderSettings(); const d = $("settings"); d.showModal(); d.focus(); };
+  $("settings-close").onclick = () => $("settings").close();
+  renderSettings();
   $("tvdlg-close").onclick = () => $("tvdlg").close();
   $("tvdlg-scan").onclick = () => scanTV();
   $("tvdlg-forget").onclick = () => forgetTV();
@@ -1137,6 +1255,7 @@ window.addEventListener("pywebviewready", async () => {
   setInterval(() => { if (!working) tvStatus(); }, 30000);
   // Sparkle démarre juste après la fenêtre : on relit un peu plus tard pour afficher le lien
   const about = async () => { const a = await api.about(); $("version").textContent = `v${a.version}`; $("updates").hidden = !a.updater; };
+  if (window.FRAME_SERVER) setupServer();
   about(); setTimeout(about, 3000);
 });
 </script>

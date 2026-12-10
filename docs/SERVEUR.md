@@ -1,0 +1,90 @@
+# Mode serveur (Raspberry Pi, NAS, Linux, vieux Mac)
+
+Le mode serveur fait tourner Frame Playlists sur une machine toujours allumée. Tu ouvres l'interface depuis
+n'importe quel appareil de ton réseau, et le serveur peut envoyer une playlist sur la télé à heure fixe.
+
+L'app Mac et le serveur sont le même logiciel : sur Mac tu installes le `.pkg`, ailleurs tu installes la
+commande `frame-art`.
+
+## Installer
+
+Il faut [uv](https://docs.astral.sh/uv/) (qui installe aussi Python). Sur un Raspberry Pi OS ou un Linux récent :
+
+```bash
+uv tool install git+https://github.com/Tibserre/FramePlaylists
+```
+
+```bash
+frame-art serve
+```
+
+Au premier lancement, le serveur affiche **une seule fois** un mot de passe et l'adresse à ouvrir, par exemple
+`http://192.168.1.50:8765`. Note le mot de passe. S'il est perdu : `frame-art serve --reset-password`.
+
+Connecte ensuite la télé depuis l'interface (voyant en bas), comme sur Mac. La machine doit être sur le même
+réseau que la télé.
+
+## Programmation
+
+Dans l'interface servie, « Programmation » (en bas à gauche) : une playlist, une heure, des jours. Le serveur
+l'envoie à ce moment-là, à l'heure de la machine. La télé doit être allumée (le mode Art suffit).
+
+Un envoi programmé ne supprime jamais de la télé des photos que l'app ne gère pas : dans ce cas il s'arrête
+et te demande d'envoyer une fois la playlist à la main.
+
+## Démarrage automatique (systemd)
+
+`/etc/systemd/system/frame-playlists.service`, en remplaçant `pi` par ton utilisateur :
+
+```ini
+[Unit]
+Description=Frame Playlists
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+ExecStart=/home/pi/.local/bin/frame-art serve
+Restart=on-failure
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/pi/.config/frame-art /home/pi/.local/share/FramePlaylists /home/pi/.cache/FramePlaylists
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl enable --now frame-playlists
+```
+
+Lance `frame-art serve` une fois à la main avant, pour lire le mot de passe (ou cherche-le avec
+`journalctl -u frame-playlists`).
+
+## Sécurité
+
+Ce que fait le serveur :
+
+- Il n'écoute que sur une adresse du réseau local et refuse les clients qui n'en viennent pas. Il refuse de
+  démarrer sur une adresse publique.
+- Mot de passe obligatoire, aléatoire, stocké haché (scrypt). Cinq erreurs bloquent l'adresse un quart d'heure.
+- Session par cookie `HttpOnly`, `SameSite=Strict`, valable 30 jours ; « Se déconnecter » la supprime.
+- Il vérifie l'en-tête `Host` (contre le DNS rebinding), l'`Origin`, et exige un en-tête propre à l'app :
+  un site web ouvert dans ton navigateur ne peut pas piloter le serveur.
+- Seule une liste fermée de fonctions est appelable ; les envois sont limités à 64 Mo.
+- Les secrets (jeton de la télé, clés, mot de passe haché) sont dans `~/.config/frame-art`, lisibles par toi seul.
+- Aucune dépendance ajoutée : le serveur n'utilise que la bibliothèque standard de Python.
+
+Ce qu'il ne fait pas, à savoir :
+
+- **Sans certificat, le trafic est en HTTP.** Quelqu'un qui écoute ton réseau peut lire le mot de passe.
+  Sur un réseau domestique c'est le risque habituel des interfaces de box ou d'imprimante. Pour chiffrer :
+  `frame-art serve --cert cert.pem --key key.pem`.
+- **Ne l'expose pas à Internet** (pas de redirection de port sur la box). Pour y accéder de l'extérieur,
+  passe par un VPN vers ton réseau.
+- Si tu joins le serveur par un nom (ex. `frame.maison`), déclare-le : `--allow-host frame.maison`.
+- La découverte de la télé utilise SSDP. Si ton réseau le filtre, saisis l'adresse IP de la télé dans l'interface.
+
+Options : `--bind IP`, `--port 8765`, `--cert`, `--key`, `--allow-host NOM`, `--reset-password`.

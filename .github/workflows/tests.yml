@@ -29,3 +29,5 @@ jobs:
       # --locked : les versions exactes de uv.lock, rien d'autre ; --no-dev : py2app ne sert qu'à construire l'app Mac
       - run: uv sync --locked --no-dev
       - run: uv run --no-sync python -m unittest discover -s tests -v
+      # la commande du mode serveur doit se charger sans fenêtre ni dépendance propre au Mac
+      - run: uv run --no-sync frame-art serve --help

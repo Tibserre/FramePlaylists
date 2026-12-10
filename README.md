@@ -46,6 +46,7 @@ Il faut un Mac Apple Silicon sous macOS 13 ou plus récent. L'app se met ensuite
 - **La TV n'affiche que la playlist envoyée.** Les autres photos de « Mes photos » sont supprimées de la télé, après confirmation. Garde tes originaux ailleurs.
 - **Tes photos restent chez toi** : l'app parle directement à la TV sur ton réseau local, sans compte ni cloud. Elle ne contacte Internet que pour Explorer (les sites des musées) et pour ses mises à jour.
 - **Télé introuvable, ou plusieurs Frame ?** Clique sur le voyant de la télé, en bas : l'app liste les Frame du réseau, relance la recherche, ou accepte une adresse IP saisie à la main. Si l'adresse de la télé change, l'app la retrouve seule.
+- **Sur un Raspberry Pi ou un Linux** : le [mode serveur](docs/SERVEUR.md) sert la même interface sur ton réseau local, protégée par mot de passe, et envoie une playlist sur la télé à heure fixe.
 - **Explorer ne pèse rien** : les tableaux s'affichent en aperçu et ne sont téléchargés en haute définition que si tu les ajoutes à une playlist.
 
 ## Pour aller plus loin

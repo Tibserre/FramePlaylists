@@ -1,0 +1,374 @@
+"""Mode serveur : la même interface, servie sur le réseau local (Raspberry Pi, NAS, vieux Mac).
+
+    frame-art serve            puis ouvre l'adresse affichée depuis un autre appareil du réseau
+
+Le serveur n'utilise que la bibliothèque standard. Ce qui le protège :
+- il n'écoute que sur une adresse du réseau local et refuse les clients qui n'en viennent pas ;
+- mot de passe obligatoire, généré au premier lancement, stocké haché (scrypt) ; essais limités ;
+- session par cookie HttpOnly SameSite=Strict ;
+- en-tête Host vérifié (contre le DNS rebinding), Origin vérifié et en-tête maison exigé sur chaque
+  requête qui agit (contre un site web qui tenterait de piloter le serveur depuis ton navigateur) ;
+- seules les fonctions listées dans ALLOWED sont appelables ; taille des envois bornée.
+
+Limite connue : sans --cert/--key, le trafic est en HTTP. Sur un réseau que tu ne maîtrises pas, quelqu'un
+qui écoute peut lire le mot de passe : fournis un certificat, ou garde le serveur sur ton réseau domestique.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import hmac
+import http.cookies
+import http.server
+import ipaddress
+import json
+import re
+import secrets
+import socket
+import ssl
+import threading
+import time
+
+from frame_art import app, cli, playlists as P
+
+CONFIG = cli.STATE_DIR / "server.json"
+PORT = 8765
+MAX_BODY = 64 * 1024 * 1024    # une photo de 45 Mo encodée en base64
+SESSION_SECONDS = 30 * 86400
+MAX_FAILS, LOCK_SECONDS = 5, 15 * 60
+MAX_RULES = 20
+HEADER = "FramePlaylists"      # un formulaire ou une image d'un autre site ne peut pas ajouter cet en-tête
+COOKIE = "fp_session"
+ALLOWED = frozenset({
+    "state", "playlist", "create", "update", "delete", "import_data", "append_photos", "remove_photo",
+    "museum_facets", "museum_search", "museum_preview", "import_work",
+    "tv_status", "tv_frames", "tv_use", "tv_forget", "get_progress", "push", "pair",
+    "about", "services", "set_key", "schedule_get", "schedule_set",
+})  # absents exprès : sélecteur de fichiers, mises à jour et ouverture de navigateur n'ont pas de sens à distance
+TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+LOGIN = """<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Frame Playlists</title>
+<style>body{font:15px -apple-system,system-ui,sans-serif;background:#f3f1f6;color:#16151a;display:grid;place-items:center;min-height:100vh;margin:0}
+form{background:#fff;padding:28px;border-radius:22px;width:min(340px,calc(100vw - 40px));box-shadow:0 14px 40px rgba(22,21,26,.12)}
+h1{font-size:20px;margin:0 0 4px}p{color:#6b6975;margin:0 0 16px}label{display:block;font-size:13px;margin-bottom:6px}
+input,button{font:inherit;width:100%;box-sizing:border-box;border-radius:12px;padding:10px 12px}
+input{border:1px solid #dcd9e3;margin-bottom:12px}button{border:none;background:#16151a;color:#fff;font-weight:600;cursor:pointer}
+#err{color:#c0392b;min-height:18px;font-size:13px;margin:10px 0 0}</style>
+<form><h1>Frame Playlists</h1><p>Le mot de passe est affiché dans le terminal du serveur à son premier lancement.</p>
+<label for="pw">Mot de passe</label><input id="pw" type="password" autocomplete="current-password" autofocus required>
+<button>Entrer</button><p id="err" role="alert"></p></form>
+<script>document.querySelector("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const r = await fetch("/login", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "FramePlaylists" },
+    body: JSON.stringify({ password: document.getElementById("pw").value }) });
+  if (r.ok) location.reload(); else document.getElementById("err").textContent = (await r.json().catch(() => ({}))).error || "Connexion impossible.";
+};</script></html>"""
+SHIM = """<script>
+// Mode serveur : l'interface parle au serveur par HTTP au lieu du pont de l'app de bureau.
+window.FRAME_SERVER = true;
+window.pywebview = { api: new Proxy({}, { get: (_, name) => async (...args) => {
+  const r = await fetch("/api/" + name, { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "FramePlaylists" }, body: JSON.stringify(args) });
+  if (r.status === 401) { location.reload(); throw new Error("Session expirée"); }
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || "Erreur " + r.status);
+  return r.json();
+} }) };
+window.dispatchEvent(new Event("pywebviewready"));
+</script>"""
+
+
+def csp(html: str) -> str:
+    """Seuls les scripts présents dans la page servie peuvent s'exécuter (empreinte de chacun), rien d'extérieur."""
+    hashes = " ".join("'sha256-" + base64.b64encode(hashlib.sha256(s.encode()).digest()).decode() + "'"
+                      for s in re.findall(r"<script>(.*?)</script>", html, re.S))
+    return (f"default-src 'none'; script-src {hashes}; style-src 'unsafe-inline'; img-src 'self' data: blob:; "
+            "connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'")
+
+
+def load_config() -> dict:
+    try:
+        return json.loads(CONFIG.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def scrypt(password: str, salt: bytes) -> bytes:
+    return hashlib.scrypt(password.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+
+
+def set_password() -> str:
+    """Nouveau mot de passe aléatoire (96 bits). Seule son empreinte est gardée : il n'est affiché qu'une fois."""
+    password, salt = secrets.token_urlsafe(12), secrets.token_bytes(16)
+    cfg = load_config()
+    cfg["password"] = {"salt": salt.hex(), "hash": scrypt(password, salt).hex()}
+    cli.save_private_json(CONFIG, cfg)
+    return password
+
+
+def check_password(password) -> bool:
+    saved = load_config().get("password")
+    if not saved or not isinstance(password, str) or len(password) > 200:
+        return False
+    return hmac.compare_digest(scrypt(password, bytes.fromhex(saved["salt"])), bytes.fromhex(saved["hash"]))
+
+
+def lan_ip() -> str:
+    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe.connect(("192.0.2.1", 9))  # aucune donnée envoyée, sert à connaître l'adresse locale
+        return probe.getsockname()[0]
+    except OSError:
+        return "127.0.0.1"
+    finally:
+        probe.close()
+
+
+def check_rules(rules) -> list[dict]:
+    """Programmation : « telle playlist, à telle heure, tels jours » (0 = lundi)."""
+    known = {p["id"] for p in P.load()["playlists"]}
+    if not isinstance(rules, list) or len(rules) > MAX_RULES:
+        raise cli.Fail(cli.EXIT_CONFIG, f"Programmation invalide ({MAX_RULES} règles au plus).")
+    out = []
+    for r in rules:
+        days = sorted(set(r.get("days") or [])) if isinstance(r, dict) and isinstance(r.get("days"), list) else []
+        if not days or any(d not in range(7) for d in days) or not TIME.match(str(r.get("time", ""))) or r.get("playlist") not in known:
+            raise cli.Fail(cli.EXIT_CONFIG, "Règle invalide : il faut une playlist existante, une heure (HH:MM) et au moins un jour.")
+        out.append({"playlist": r["playlist"], "time": r["time"], "days": days})
+    return out
+
+
+class ServerApi(app.Api):
+    """L'API de l'app de bureau, plus la programmation. `busy` empêche deux envois simultanés vers la TV."""
+
+    def __init__(self):
+        super().__init__()
+        self.busy = threading.Lock()
+
+    def _exclusive(self, fn, *a):
+        if not self.busy.acquire(blocking=False):
+            return {"error": "Un envoi vers la télé est déjà en cours. Réessaie dans un instant."}
+        try:
+            return fn(*a)
+        finally:
+            self.busy.release()
+
+    def push(self, pid, confirm_delete):
+        return self._exclusive(super().push, pid, confirm_delete)
+
+    def pair(self, host=None):
+        return self._exclusive(super().pair, host)
+
+    @app.safe
+    def about(self):
+        return {**super().about(), "updater": False, "server": True}
+
+    @app.safe
+    def schedule_get(self):
+        cfg = load_config()
+        return {"rules": cfg.get("schedule", []), "last": cfg.get("last")}
+
+    @app.safe
+    def schedule_set(self, rules):
+        cfg = load_config()
+        cfg["schedule"] = check_rules(rules)
+        cli.save_private_json(CONFIG, cfg)
+        return {"rules": cfg["schedule"]}
+
+    def tick(self, now: time.struct_time) -> None:
+        """Envoie les playlists programmées pour cette minute. Une playlist supprimée depuis est ignorée."""
+        for rule in load_config().get("schedule", []):
+            if rule["time"] == time.strftime("%H:%M", now) and now.tm_wday in rule["days"]:
+                with self.busy:
+                    try:
+                        # jamais de suppression sans accord : si la TV contient des photos que l'app ne gère pas, on s'arrête
+                        r = P.push(rule["playlist"], False)
+                        msg = "Des photos que l'app ne gère pas sont sur la télé : envoie une fois la playlist à la main." \
+                            if r.get("needs_confirm") else ""
+                    except Exception as e:
+                        msg = str(e) or type(e).__name__
+                cfg = load_config()
+                cfg["last"] = {"at": time.strftime("%Y-%m-%d %H:%M", now), "playlist": rule["playlist"], "error": msg}
+                cli.save_private_json(CONFIG, cfg)
+                cli.log(f"Programmation {rule['time']} : {msg or 'playlist envoyée'}")
+
+    def schedule_loop(self) -> None:
+        done = None
+        while True:
+            time.sleep(20)
+            now = time.localtime()
+            if (stamp := time.strftime("%Y-%m-%d %H:%M", now)) != done:
+                done = stamp
+                try:
+                    self.tick(now)
+                except Exception as e:  # la boucle ne doit jamais mourir
+                    cli.log(f"Programmation : {type(e).__name__}: {e}")
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, address, hosts: set[str], secure: bool = False):
+        super().__init__(address, Handler)
+        self.api, self.hosts, self.secure = ServerApi(), hosts, secure
+        self.sessions: dict[str, float] = {}     # empreinte du jeton de session -> expiration
+        self.fails: dict[str, list[float]] = {}  # adresse du client -> heures des mots de passe refusés
+        self.lock = threading.Lock()
+        self.page = app.UI.read_text(encoding="utf-8").replace("</body>", SHIM + "</body>")
+        self.page_csp, self.login_csp = csp(self.page), csp(LOGIN)
+
+    def locked_out(self, ip: str) -> bool:
+        with self.lock:
+            recent = [t for t in self.fails.get(ip, []) if time.time() - t < LOCK_SECONDS]
+            self.fails[ip] = recent
+            return len(recent) >= MAX_FAILS
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    server_version, sys_version, protocol_version = "FramePlaylists", "", "HTTP/1.1"
+    timeout = 30  # une connexion qui traîne ne bloque pas un fil indéfiniment
+
+    def log_message(self, fmt, *args):
+        cli.log(f"{self.client_address[0]} {fmt % args}")
+
+    def reply(self, code: int, body: bytes | dict = b"", ctype: str = "application/json", policy: str = "default-src 'none'", extra=()):
+        if isinstance(body, dict):
+            body = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(code)
+        for k, v in (("Content-Type", ctype), ("Content-Length", str(len(body))), ("Cache-Control", "no-store"),
+                     ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY"), ("Referrer-Policy", "no-referrer"),
+                     ("Content-Security-Policy", policy), *extra):
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    def refuse(self, code: int, message: str, extra=()):
+        self.close_connection = True  # le corps éventuel n'a pas été lu
+        self.reply(code, {"error": message}, extra=extra)
+
+    def guard(self) -> bool:
+        """Réseau local uniquement, et seulement sous un nom que le serveur connaît (contre le DNS rebinding)."""
+        try:
+            local = ipaddress.ip_address(self.client_address[0]).is_private
+        except ValueError:
+            local = False
+        if not local or self.headers.get("Host", "").lower() not in self.server.hosts:
+            self.refuse(403, "Accès refusé.")
+            return False
+        return True
+
+    def session(self) -> str | None:
+        try:
+            token = http.cookies.SimpleCookie(self.headers.get("Cookie", ""))[COOKIE].value
+        except (KeyError, http.cookies.CookieError):
+            return None
+        key = hashlib.sha256(token.encode()).hexdigest()
+        with self.server.lock:
+            if self.server.sessions.get(key, 0) > time.time():
+                return key
+            self.server.sessions.pop(key, None)
+        return None
+
+    def cookie(self, value: str, age: int) -> tuple[str, str]:
+        return ("Set-Cookie", f"{COOKIE}={value}; Path=/; Max-Age={age}; HttpOnly; SameSite=Strict" + ("; Secure" if self.server.secure else ""))
+
+    def do_GET(self):
+        if not self.guard():
+            return
+        if self.path != "/":
+            return self.refuse(404, "Introuvable.")
+        if self.session():
+            self.reply(200, self.server.page.encode(), "text/html; charset=utf-8", self.server.page_csp)
+        else:
+            self.reply(200, LOGIN.encode(), "text/html; charset=utf-8", self.server.login_csp)
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        if not self.guard():
+            return
+        origin, scheme = self.headers.get("Origin"), "https" if self.server.secure else "http"
+        if self.headers.get("X-Requested-With") != HEADER or (origin and origin != f"{scheme}://{self.headers['Host']}"):
+            return self.refuse(403, "Requête refusée.")
+        try:
+            length = int(self.headers.get("Content-Length", ""))
+        except ValueError:
+            return self.refuse(411, "Taille manquante.")
+        if not 0 <= length <= MAX_BODY:
+            return self.refuse(413, "Envoi trop gros.")
+        try:
+            data = json.loads(self.rfile.read(length) or b"null")
+        except (ValueError, OSError):
+            return self.refuse(400, "Requête illisible.")
+        if self.path == "/login":
+            return self.login(data)
+        key = self.session()
+        if not key:
+            return self.reply(401, {"error": "Connexion requise."})
+        if self.path == "/logout":
+            with self.server.lock:
+                self.server.sessions.pop(key, None)
+            return self.reply(200, {}, extra=[self.cookie("", 0)])
+        name = self.path.removeprefix("/api/")
+        if not self.path.startswith("/api/") or name not in ALLOWED or not isinstance(data, list):
+            return self.reply(404, {"error": "Fonction inconnue."})
+        try:
+            result = getattr(self.server.api, name)(*data)
+        except TypeError:
+            return self.reply(400, {"error": "Arguments invalides."})
+        self.reply(200, json.dumps(result, ensure_ascii=False).encode())
+
+    def login(self, data):
+        ip = self.client_address[0]
+        if self.server.locked_out(ip):
+            return self.reply(429, {"error": "Trop d'essais. Réessaie dans un quart d'heure."}, extra=[("Retry-After", str(LOCK_SECONDS))])
+        if not check_password(data.get("password") if isinstance(data, dict) else None):
+            with self.server.lock:
+                self.server.fails.setdefault(ip, []).append(time.time())
+            return self.reply(403, {"error": "Mot de passe incorrect."})
+        token = secrets.token_urlsafe(32)
+        with self.server.lock:
+            now = time.time()
+            self.server.sessions = {k: v for k, v in self.server.sessions.items() if v > now}
+            self.server.sessions[hashlib.sha256(token.encode()).hexdigest()] = now + SESSION_SECONDS
+            self.server.fails.pop(ip, None)
+        self.reply(200, {}, extra=[self.cookie(token, SESSION_SECONDS)])
+
+
+def make_server(bind: str, port: int, allow_hosts=(), cert=None, key=None) -> Server:
+    try:
+        ip = ipaddress.ip_address(bind)
+    except ValueError:
+        raise cli.Fail(cli.EXIT_CONFIG, f"--bind attend une adresse IP, pas {bind!r}.")
+    if not ip.is_private or ip.is_unspecified:
+        raise cli.Fail(cli.EXIT_CONFIG, f"{bind} n'est pas une adresse du réseau local : le serveur refuse d'écouter ailleurs.")
+    names = {bind, socket.gethostname().lower(), socket.gethostname().lower().split(".")[0] + ".local", *[h.lower() for h in allow_hosts]}
+    if ip.is_loopback:
+        names.add("localhost")
+    server = Server((bind, port), set(), secure=bool(cert))
+    port = server.server_address[1]
+    server.hosts = {f"{n}:{port}" for n in names} | ({*names} if port == (443 if cert else 80) else set())
+    if cert:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        ctx.load_cert_chain(cert, key)
+        server.socket = ctx.wrap_socket(server.socket, server_side=True)
+    return server
+
+
+def serve(args) -> int:
+    if args.reset_password or not load_config().get("password"):
+        cli.log(f"\nMot de passe (affiché cette seule fois, note-le) : {set_password()}\n"
+                "Pour en générer un nouveau : frame-art serve --reset-password\n")
+    bind = args.bind or lan_ip()
+    server = make_server(bind, args.port, args.allow_host or (), args.cert, args.key)
+    threading.Thread(target=server.api.schedule_loop, daemon=True).start()
+    scheme = "https" if args.cert else "http"
+    cli.log(f"Frame Playlists sur {scheme}://{bind}:{server.server_address[1]} (réseau local uniquement). Ctrl+C pour arrêter.")
+    if not args.cert:
+        cli.log("Attention : sans --cert/--key le trafic n'est pas chiffré. À réserver à ton réseau domestique.")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
