@@ -1,0 +1,28 @@
+#!/bin/zsh
+# Publie la version de src/frame_art/__init__.py : build, zip signé (EdDSA), appcast.xml, release GitHub.
+# Prérequis : gh connecté, clé privée Sparkle dans ~/.config/frame-art/sparkle_private_key (jamais dans git).
+set -euo pipefail
+cd "${0:A:h}"
+REPO=Tibserre/FramePlaylists
+KEY=${SPARKLE_KEY:-$HOME/.config/frame-art/sparkle_private_key}
+[[ -f $KEY ]] || { echo "Clé privée Sparkle absente : $KEY"; exit 1; }
+[[ -z $(git status --porcelain) ]] || { echo "Dépôt non propre : commite avant de publier."; exit 1; }
+
+./build.sh
+V=$(defaults read "$PWD/dist/Frame Playlists.app/Contents/Info" CFBundleShortVersionString)
+gh release view "v$V" --repo $REPO >/dev/null 2>&1 && { echo "La version v$V existe déjà : incrémente __version__."; exit 1; }
+
+# un dossier par version : generate_appcast y lit le zip et ajoute l'entrée à appcast.xml
+rm -rf "releases/$V" && mkdir -p "releases/$V"
+ZIP="releases/$V/FramePlaylists-$V.zip"
+ditto -c -k --sequesterRsrc --keepParent "dist/Frame Playlists.app" "$ZIP"
+vendor/Sparkle/bin/generate_appcast --ed-key-file "$KEY" \
+  --download-url-prefix "https://github.com/$REPO/releases/download/v$V/" \
+  --link "https://github.com/$REPO" -o ../appcast.xml "releases/$V"
+
+git add ../appcast.xml
+git commit -m "Version $V"
+git tag "v$V"
+git push origin HEAD "v$V"
+gh release create "v$V" "$ZIP" --repo $REPO --title "Frame Playlists $V" --generate-notes
+echo "Publié : https://github.com/$REPO/releases/tag/v$V"

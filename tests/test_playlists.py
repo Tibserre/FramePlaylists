@@ -112,3 +112,48 @@ class SlideshowTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FakeTV(FakeArt):
+    """TV complète simulée : « Mes photos » = self.photos."""
+    def __init__(self, photos):
+        super().__init__(photos[0] if photos else None, flaky=0)
+        self.photos, self.n = list(photos), 0
+
+    def available(self, category):
+        return [{"content_id": c} for c in self.photos]
+
+    def upload(self, data, **kw):
+        self.n += 1
+        self.photos.append(f"MY_F{self.n}")
+        return f"MY_F{self.n}"
+
+    def delete_list(self, cids):
+        self.photos = [c for c in self.photos if c not in cids]
+
+
+class PushTest(unittest.TestCase):
+    def setUp(self):
+        P.time.sleep = lambda s: None
+        self.manifest = {"images": {}}
+        self.tv = FakeTV(["PERSO1"])
+        self.saved = (P.cli.connect, P.cli.resolve_host, P.cli.load_manifest, P.cli.save_manifest)
+        P.cli.connect, P.cli.resolve_host = lambda host: self.tv, lambda args: "tv"
+        P.cli.load_manifest, P.cli.save_manifest = lambda: self.manifest, lambda m: None
+
+    def tearDown(self):
+        P.cli.connect, P.cli.resolve_host, P.cli.load_manifest, P.cli.save_manifest = self.saved
+
+    def test_push_steps_and_idempotence(self):
+        pl = P.add_photos(P.create("p")["id"], [img((10, 0, 0)), img((0, 10, 0))])[0]
+        self.assertEqual(P.push(pl["id"], False), {"needs_confirm": ["PERSO1"]})
+        self.assertEqual(self.tv.photos, ["PERSO1"])  # rien touché sans accord
+        seen = []
+        r = P.push(pl["id"], True, progress=lambda **kw: seen.append(kw))
+        self.assertEqual((r["uploads"], r["removed"], r["count"], r["mismatch"]), (2, 1, 2, False))
+        self.assertEqual(self.tv.photos, ["MY_F1", "MY_F2"])
+        self.assertEqual([k["step"] for k in seen],
+                         ["connect", "scan", "upload", "upload", "upload", "clean", "slideshow"])
+        self.assertEqual(seen[3], {"step": "upload", "done": 1, "total": 2, "sha": pl["photos"][1]})
+        r = P.push(pl["id"], False)  # second envoi : rien à faire
+        self.assertEqual((r["uploads"], r["removed"]), (0, 0))

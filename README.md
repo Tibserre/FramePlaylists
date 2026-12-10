@@ -1,20 +1,50 @@
-# frame-art
+# Frame Playlists
 
-Gère automatiquement les images du mode Art d'une **Samsung The Frame**, par périodes
-(la TV n'a pas de playlist), via l'API Art locale (`wss://TV:8002`) et
-[`samsungtvws`](https://github.com/xchwarze/samsung-tv-ws-api).
+Des **playlists de photos pour la Samsung The Frame**, depuis le Mac : une app (Dock) pour composer
+ses playlists et les envoyer sur la TV, et une CLI `frame-art` pour changer d'images par périodes.
+Tout passe par l'API Art locale de la TV (`wss://TV:8002`) via
+[`samsungtvws`](https://github.com/xchwarze/samsung-tv-ws-api) : pas de compte, pas de cloud.
 
 Testé le 2026-12-09 sur une **The Frame 50" 2025 (TQ50LS03FAUXXC)**, firmware
 `p20.T-PTMFDEUC-0100-2103.1`, API Art `6.0.0.0`, depuis macOS (Wi-Fi).
 
-## App « Frame Playlists » (Dock)
+## Installer l'app
 
-Crée des playlists de photos sur le Mac (import en parallèle avec aperçu et barre de progression ; bouton « Ajouter des photos… » ou glisser-déposer depuis
+1. Télécharge `FramePlaylists-x.y.z.zip` depuis la page
+   [Releases](https://github.com/Tibserre/FramePlaylists/releases/latest), décompresse-le et
+   glisse **Frame Playlists** dans `/Applications` (nécessaire pour les mises à jour automatiques).
+2. L'app n'est **pas notariée par Apple** (pas de compte développeur payant). Au premier lancement,
+   macOS la bloque : ouvre *Réglages Système > Confidentialité et sécurité* et clique
+   **« Ouvrir quand même »**, ou lance :
+
+   ```bash
+   xattr -dr com.apple.quarantine "/Applications/Frame Playlists.app"
+   ```
+3. Au premier envoi, accepte l'accès au réseau local (macOS) puis la demande d'autorisation qui
+   s'affiche **sur la TV**.
+
+macOS 13 ou plus récent, Mac Apple Silicon (le build publié est arm64).
+
+### Mises à jour
+
+L'app embarque [Sparkle](https://sparkle-project.org) : elle vérifie le flux
+[`appcast.xml`](appcast.xml) de ce dépôt une fois par jour et propose la nouvelle version, ou à la
+demande avec « Rechercher une mise à jour » en bas de la barre latérale. Chaque archive est signée
+(EdDSA) ; l'app refuse une mise à jour dont la signature ne correspond pas à sa clé publique.
+
+## Utiliser l'app
+
+Crée des playlists de photos sur le Mac (bouton « Ajouter des photos » ou glisser-déposer depuis
 Photos ou le Finder), puis, une fois chez toi, **« Envoyer sur la TV »** :
 - les photos manquantes sont envoyées (converties en JPEG ≤ 4K ; HEIC d'iPhone accepté) ;
 - « Mes photos » est vidée de tout ce qui n'est pas dans la playlist ;
 - le **diaporama de la TV** est lancé, en **aléatoire** ou **dans l'ordre**, avec un intervalle de
   3 min, 15 min, 1 h, 3 h, 12 h, 1 jour ou 1 semaine.
+
+Chaque opération longue a son écran de progression : l'import montre chaque photo en cours de
+conversion ; l'envoi détaille les étapes (connexion, lecture de la TV, envoi photo par photo avec
+temps restant, retrait, diaporama). La TV accepte environ une photo toutes les 5 secondes : un
+envoi interrompu reprend là où il s'est arrêté.
 
 La TV fait ensuite tourner la playlist **seule** : le Mac n'a pas besoin de rester allumé.
 
@@ -26,17 +56,24 @@ Bibliothèque locale : `~/Library/Application Support/FramePlaylists/` (photos n
 vignettes, `playlists.json`). Une photo retirée de toutes les playlists est effacée de la
 bibliothèque ; les originaux ne sont jamais touchés.
 
-Construire et installer l'app :
+## Développer
 
 ```bash
-cd macos && uv run --project .. python setup.py py2app && cp -R "dist/Frame Playlists.app" /Applications/
+uv run python -m frame_art.app          # lancer sans empaqueter (Sparkle inactif)
+uv run python -m unittest discover -s tests
+macos/build.sh                           # construit macos/dist/Frame Playlists.app (py2app + Sparkle, signature ad hoc)
 ```
 
-Lancer sans empaqueter (développement) :
+Publier une version : incrémente `__version__` dans `src/frame_art/__init__.py`, commite, puis
 
 ```bash
-uv run python -m frame_art.app
+macos/release.sh
 ```
+
+Le script construit l'app, signe le zip avec la clé privée Sparkle
+(`~/.config/frame-art/sparkle_private_key`, hors du dépôt : sans elle, impossible de publier une
+mise à jour acceptée par les apps installées), met à jour `appcast.xml`, pousse le tag et crée la
+release GitHub.
 
 ## Installation (CLI)
 

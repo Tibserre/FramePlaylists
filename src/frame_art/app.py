@@ -7,7 +7,7 @@ from pathlib import Path
 
 import webview
 
-from frame_art import cli, playlists as P
+from frame_art import __version__, cli, playlists as P, updater
 
 UI = Path(__file__).parent / "ui" / "index.html"
 MAX_DROP = 200 * 1024 * 1024  # garde-fou : un fichier déposé au-delà est refusé
@@ -30,7 +30,8 @@ def safe(fn):
 class Api:
     def __init__(self):
         self.window = None
-        self.progress = ""
+        self.progress = {}
+        self.picked = []
 
     @safe
     def state(self):
@@ -57,12 +58,20 @@ class Api:
         return {}
 
     @safe
-    def add_photos(self, pid):
+    def pick_photos(self):
+        """Ouvre le sélecteur de fichiers. Les chemins restent côté Python : le JS ne reçoit que les noms
+        et importe ensuite photo par photo avec import_picked, pour afficher la progression."""
         paths = self.window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True, file_types=IMAGE_TYPES)
-        if not paths:
-            return {"cancelled": True}
-        _, errors = P.add_photos(pid, list(paths))
-        return {"errors": errors}
+        self.picked = list(paths or [])
+        return {"names": [Path(p).name for p in self.picked]}
+
+    @safe
+    def import_picked(self, i):
+        path = self.picked[int(i)]
+        try:
+            return self._imported(P.import_photo(path))
+        except Exception as e:
+            return {"error": P.import_error(Path(path).name, e)}
 
     @safe
     def import_data(self, name, b64):
@@ -75,9 +84,13 @@ class Api:
             tmp = Path(d) / f"drop{suffix}"
             tmp.write_bytes(base64.b64decode(b64))
             try:
-                return {"sha": P.import_photo(str(tmp))}
+                return self._imported(P.import_photo(str(tmp)))
             except Exception as e:
                 return {"error": P.import_error(str(name), e)}
+
+    @staticmethod
+    def _imported(sha):
+        return {"sha": sha, "src": P.thumb(sha)}
 
     @safe
     def append_photos(self, pid, shas):
@@ -98,18 +111,27 @@ class Api:
 
     @safe
     def push(self, pid, confirm_delete):
-        self.progress = "Connexion à la TV…"
+        self.progress = {"step": "connect"}
         try:
-            return P.push(pid, confirm_delete, log=lambda msg: setattr(self, "progress", msg))
+            return P.push(pid, confirm_delete, progress=lambda **kw: setattr(self, "progress", kw))
         finally:
-            self.progress = ""
+            self.progress = {}
+
+    @safe
+    def about(self):
+        return {"version": __version__, "updater": updater.available()}
+
+    @safe
+    def check_updates(self):
+        updater.check()
+        return {}
 
 
 def main():
     api = Api()
     api.window = webview.create_window("Frame Playlists", url=str(UI), js_api=api, width=1120, height=760,
-                                       min_size=(820, 560), background_color="#f5f4f1")
-    webview.start()
+                                       min_size=(820, 560), background_color="#f3f1f6")
+    webview.start(updater.start)
 
 
 if __name__ == "__main__":

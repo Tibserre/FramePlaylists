@@ -196,7 +196,7 @@ def tv_status() -> dict:
         return {"online": False, "error": str(e)}
 
 
-def push(pid: str, allow_delete_foreign: bool, log=print) -> dict:
+def push(pid: str, allow_delete_foreign: bool, progress=lambda **kw: None) -> dict:
     """Rend « Mes photos » identique à la playlist, puis lance le diaporama de la TV.
 
     Retourne {"needs_confirm": [...]} sans rien modifier si des photos non gérées par l'app
@@ -206,7 +206,10 @@ def push(pid: str, allow_delete_foreign: bool, log=print) -> dict:
     pl = get(db, pid)
     if not pl["photos"]:
         raise cli.Fail(cli.EXIT_CONFIG, "La playlist est vide.")
+    # progress(step=…, done=…, total=…, sha=…) : étapes connect, scan, upload, clean, slideshow
+    progress(step="connect")
     art = cli.connect(cli.resolve_host(SimpleNamespace(host=None)))
+    progress(step="scan")
     m = cli.load_manifest()
     on_tv = [i["content_id"] for i in cli.retry(lambda: art.available(cli.MY_PHOTOS), "liste des images")]
     managed = {v["content_id"] for v in m["images"].values()}
@@ -215,29 +218,28 @@ def push(pid: str, allow_delete_foreign: bool, log=print) -> dict:
         return {"needs_confirm": foreign}
 
     t0 = time.time()
-    cids, uploads = [], 0
-    for i, sha in enumerate(pl["photos"], 1):
-        rec = m["images"].get(sha)
-        if rec and rec["content_id"] in on_tv:
-            cids.append(rec["content_id"])
-            continue
+    have = {sha: m["images"][sha]["content_id"] for sha in pl["photos"]
+            if sha in m["images"] and m["images"][sha]["content_id"] in on_tv}
+    missing = [sha for sha in dict.fromkeys(pl["photos"]) if sha not in have]
+    for n, sha in enumerate(missing):
+        progress(step="upload", done=n, total=len(missing), sha=sha)
         data = (PHOTOS / f"{sha}.jpg").read_bytes()
-        log(f"Envoi {i}/{len(pl['photos'])}…")
         cid = cli.retry(lambda: art.upload(data, file_type="jpg", matte="none", portrait_matte="none"),
                         "upload", tries=4)
         m["images"][sha] = {"content_id": cid, "file": f"playlist:{pl['name']}", "uploaded": time.strftime("%Y-%m-%dT%H:%M:%S")}
         cli.save_manifest(m)  # une coupure en cours d'envoi ne fait rien ré-uploader
-        cids.append(cid)
-        uploads += 1
+        have[sha] = cid
+    progress(step="upload", done=len(missing), total=len(missing))
+    cids, uploads = [have[sha] for sha in pl["photos"]], len(missing)
 
     stale = [c for c in on_tv if c not in cids]
+    progress(step="clean", total=len(stale))
     if stale:
-        log(f"Retrait de {len(stale)} photo(s) hors playlist…")
         cli.retry(lambda: art.delete_list(stale), "suppression")
         m["images"] = {k: v for k, v in m["images"].items() if v["content_id"] not in stale}
         cli.save_manifest(m)
 
-    log("Démarrage du diaporama…")
+    progress(step="slideshow")
     s = start_slideshow(art, cids, pl["interval"], pl["shuffle"])
 
     db["active"], db["pushed_at"] = pid, time.strftime("%Y-%m-%d %H:%M")

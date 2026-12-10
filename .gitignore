@@ -8,3 +8,7 @@ images/
 token
 macos/build/
 macos/dist/
+.claude/
+macos/vendor/
+macos/build.log
+macos/releases/
