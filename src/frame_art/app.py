@@ -7,7 +7,7 @@ from pathlib import Path
 
 import webview
 
-from frame_art import __version__, cli, playlists as P, updater
+from frame_art import __version__, cli, museum, playlists as P, updater
 
 UI = Path(__file__).parent / "ui" / "index.html"
 MAX_DROP = 200 * 1024 * 1024  # garde-fou : un fichier déposé au-delà est refusé
@@ -41,8 +41,9 @@ class Api:
 
     @safe
     def playlist(self, pid):
-        p = P.get(P.load(), pid)
-        return {**p, "thumbs": [{"sha": s, "src": P.thumb(s)} for s in p["photos"]]}
+        db = P.load()
+        p, captions = P.get(db, pid), db.get("captions", {})
+        return {**p, "thumbs": [{"sha": s, "src": P.thumb(s), "caption": captions.get(s, "")} for s in p["photos"]]}
 
     @safe
     def create(self, name):
@@ -101,6 +102,27 @@ class Api:
     def remove_photo(self, pid, sha):
         P.remove_photo(pid, sha)
         return {}
+
+    @safe
+    def museum_facets(self):
+        museum.trim_cache()
+        return museum.facets()
+
+    @safe
+    def museum_search(self, query):
+        return museum.search(**{k: query.get(k) or [] for k in ("style", "period", "subject", "source")},
+                             q=query.get("q") or "", page=query.get("page") or 1)
+
+    @safe
+    def museum_preview(self, wid, big=False):
+        return {"src": museum.preview(wid, bool(big))}
+
+    @safe
+    def import_work(self, wid, caption):
+        try:
+            return self._imported(museum.import_work(wid, caption))
+        except Exception as e:
+            return {"error": f"téléchargement impossible ({type(e).__name__})"}
 
     @safe
     def tv_status(self):

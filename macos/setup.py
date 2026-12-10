@@ -12,7 +12,7 @@ setup(
     app=["launcher.py"],
     options={"py2app": {
         "iconfile": "FramePlaylists.icns",
-        "packages": ["frame_art", "webview", "samsungtvws", "PIL", "pillow_heif", "websocket", "urllib3", "requests"],
+        "packages": ["frame_art", "webview", "samsungtvws", "PIL", "pillow_heif", "websocket", "urllib3", "requests", "certifi"],
         "plist": {
             "CFBundleName": "Frame Playlists",
             "CFBundleDisplayName": "Frame Playlists",

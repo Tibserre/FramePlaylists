@@ -24,7 +24,7 @@ Publier une version : incrémente `__version__` dans `src/frame_art/__init__.py`
 macos/release.sh
 ```
 
-Le script construit l'app, signe le zip avec la clé privée Sparkle
+Le script vérifie d'abord si les données de la National Gallery of Art ont changé et, seulement dans ce cas, reconstruit et commite l'index embarqué `src/frame_art/data/nga.json` (`macos/nga_index.py`). Puis il construit l'app, signe le zip avec la clé privée Sparkle
 (`~/.config/frame-art/sparkle_private_key`, hors du dépôt : sans elle, impossible de publier une
 mise à jour acceptée par les apps installées), met à jour `appcast.xml`, fabrique le `.pkg`,
 pousse le tag et crée la release GitHub avec le `.zip` et le `.pkg`.

@@ -209,12 +209,13 @@ wheels = [
 
 [[package]]
 name = "frame-art"
-version = "1.0.3"
+version = "1.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "pillow" },
     { name = "pillow-heif" },
     { name = "pywebview" },
+    { name = "requests" },
     { name = "samsungtvws" },
 ]
 
@@ -228,6 +229,7 @@ requires-dist = [
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "pillow-heif", specifier = ">=1.9.0" },
     { name = "pywebview", specifier = ">=6.2.1" },
+    { name = "requests", specifier = ">=2.34.2" },
     { name = "samsungtvws", specifier = ">=3.0.7" },
 ]
 

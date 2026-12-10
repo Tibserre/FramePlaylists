@@ -37,7 +37,7 @@
   button.primary { position: relative; background: var(--btn); color: var(--btn-ink); border-color: transparent; font-weight: 600; padding: 10px 20px; }
   button.primary:hover:not(:disabled) { background: var(--btn); }
   button.primary::before { content: ""; position: absolute; inset: 4px 10px -5px; z-index: -1; border-radius: inherit; background: var(--aurora);
-                           filter: blur(12px); opacity: 0; transition: opacity .25s; }
+                           filter: blur(12px); opacity: 0; transition: opacity .25s; will-change: opacity; pointer-events: none; }
   button.primary:hover:not(:disabled)::before, button.primary:focus-visible::before { opacity: .85; }
   button.primary.danger { background: var(--danger); color: #fff; }
   button.ghost { border-color: transparent; background: transparent; color: var(--muted); }
@@ -49,13 +49,15 @@
   .brand { display: flex; align-items: center; gap: 9px; margin: 2px 8px 18px; font-weight: 650; letter-spacing: -.01em; }
   .brand i { width: 22px; height: 15px; border-radius: 4px; background: var(--aurora); box-shadow: 0 0 0 2px var(--ink); }
   aside h1 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: 0 10px 6px; }
-  #lists { list-style: none; margin: 0; padding: 0 0 4px; overflow: auto; flex: 1; }
-  #lists button { width: 100%; text-align: left; border: none; background: none; padding: 8px 10px; border-radius: 10px;
+  .lists { list-style: none; margin: 0; padding: 0 0 4px; }
+  #lists { overflow: auto; flex: 1; min-height: 40px; }
+  aside h1.second { margin-top: 18px; }
+  .lists button { width: 100%; text-align: left; border: none; background: none; padding: 8px 10px; border-radius: 10px;
                   display: flex; align-items: center; gap: 8px; }
-  #lists button:hover { background: var(--hover); }
-  #lists button[aria-current="true"] { background: var(--card); box-shadow: var(--shadow); font-weight: 600; }
-  #lists .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #lists .meta { color: var(--faint); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+  .lists button:hover { background: var(--hover); }
+  .lists button[aria-current="true"] { background: var(--card); box-shadow: var(--shadow); font-weight: 600; }
+  .lists .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lists .meta { color: var(--faint); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
   .live { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px; color: #16151a; background: var(--aurora); }
   #new { margin: 8px 0 0; display: flex; align-items: center; justify-content: center; gap: 6px; background: transparent; border-style: dashed; color: var(--muted); }
   .about { margin: 10px 10px 0; font-size: 11px; color: var(--faint); display: flex; gap: 6px; align-items: center; }
@@ -64,7 +66,7 @@
 
   /* carte principale flottante */
   main { margin: 10px 10px 10px 0; background: var(--card); border-radius: 18px; box-shadow: var(--shadow); border: 1px solid var(--line);
-         display: grid; grid-template-rows: auto auto 1fr auto; min-height: 0; overflow: hidden; position: relative; }
+         display: flex; flex-direction: column; min-height: 0; overflow: hidden; position: relative; }
   header { padding: 20px 26px 6px; display: flex; gap: 12px; align-items: center; }
   #title { flex: 1; min-width: 0; font-size: 26px; font-weight: 680; letter-spacing: -.025em; border: 1px solid transparent; background: none;
            border-radius: 10px; padding: 3px 8px; margin-left: -9px; -webkit-user-select: text; user-select: text; }
@@ -82,18 +84,76 @@
   main.none header > *, main.none .controls { visibility: hidden; }
 
   /* la zone qui défile est un bloc, la grille est dedans : sa hauteur reste libre et les rangées ne s'écrasent jamais */
-  #scroll { overflow: auto; padding: 6px 26px 22px; min-height: 0; }
+  #scroll { overflow: auto; padding: 6px 26px 22px; min-height: 0; flex: 1; }
   #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; align-content: start; }
   .tile { position: relative; aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; background: var(--soft);
           box-shadow: 0 0 0 1px var(--line); transition: transform .2s, box-shadow .2s; animation: pop .3s both; }
   .tile:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px var(--line), 0 10px 24px rgba(22, 21, 26, .16); }
   .tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tile img:not([src]) { visibility: hidden; }
   .tile .n { position: absolute; left: 8px; bottom: 7px; font-size: 11px; font-weight: 600; color: #fff; padding: 1px 7px; border-radius: 999px;
              background: rgba(0, 0, 0, .38); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   .tile .rm { position: absolute; top: 7px; right: 7px; width: 28px; height: 28px; padding: 0; display: grid; place-items: center;
               background: rgba(0, 0, 0, .5); color: #fff; border: none; opacity: 0; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
   .tile .rm:hover { background: var(--danger) !important; }
   .tile:hover .rm, .tile .rm:focus-visible { opacity: 1; }
+  .tile .cap { position: absolute; inset: auto 0 0; padding: 22px 10px 8px; color: #fff; font-size: 12px; line-height: 1.3;
+               background: linear-gradient(transparent, rgba(0, 0, 0, .7)); }
+  .tile .cap b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #explore-bar { display: none; }
+  [hidden] { display: none !important; }
+  #back { display: inline-flex; align-items: center; gap: 4px; }
+  #grid.cards { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
+  .card .cap { padding: 34px 14px 12px; }
+  .card .cap b { font-size: 16px; letter-spacing: -.01em; }
+  #search { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--soft); border-radius: 999px; padding: 9px 16px; -webkit-user-select: text; user-select: text; }
+  #search:focus { outline: none; border-color: #7aa8ff; background: var(--card); }
+  #explore-bar { flex-wrap: wrap; }
+  #filters { flex-basis: 100%; display: flex; gap: 8px; align-items: center; }
+  .menu { position: relative; }
+  .chip { padding: 5px 10px 5px 13px; font-size: 13px; display: inline-flex; align-items: center; gap: 5px; }
+  .chip svg { width: 12px; height: 12px; opacity: .6; }
+  .chip[aria-pressed="true"], .chip[aria-pressed="true"]:hover:not(:disabled) { background: var(--btn); color: var(--btn-ink); border-color: transparent; }
+  .pop { position: absolute; top: calc(100% + 6px); left: 0; z-index: 10; min-width: 210px; max-height: 330px; overflow: auto; padding: 6px;
+         background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 14px 40px rgba(22, 21, 26, .18); }
+  .pop button { width: 100%; text-align: left; border: none; background: none; border-radius: 9px; padding: 7px 10px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .pop button:hover { background: var(--hover); }
+  .pop button[aria-checked="true"] { font-weight: 600; }
+  .pop button span { flex: 1; }
+  .pop button svg { width: 14px; height: 14px; visibility: hidden; }
+  .pop button[aria-checked="true"] svg { visibility: visible; }
+  .pop hr { border: none; border-top: 1px solid var(--line); margin: 5px 4px; }
+  #clear { color: var(--muted); border-color: transparent; background: none; padding: 5px 8px; font-size: 13px; }
+  .count { grid-column: 1 / -1; margin: 2px 0 -4px; font-size: 13px; color: var(--muted); }
+  #more { grid-column: 1 / -1; justify-self: center; margin-top: 6px; }
+  #viewer-list input { width: 100%; border: 1px solid #7aa8ff; border-radius: 10px; padding: 8px 10px; background: var(--card); -webkit-user-select: text; user-select: text; }
+  #viewer-list input:focus { outline: none; }
+  main.explore #explore-bar { display: flex; }
+  main.explore #del, main.explore #add, main.explore #push, main.explore #pair { display: none; }
+  main:not(.explore) header { padding-bottom: 16px; }
+  #add { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+  #del { padding: 8px; display: grid; place-items: center; flex: none; }
+  #del:hover:not(:disabled) { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+  .pick, .card { display: block; padding: 0; border: none; border-radius: 14px; text-align: left; cursor: pointer; }
+  #grid h2 { grid-column: 1 / -1; margin: 14px 0 -4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  #grid h2:first-child { margin-top: 0; }
+  #viewer { width: min(1000px, calc(100vw - 40px)); padding: 16px; }
+  #viewer .view { display: flex; gap: 18px; height: min(70vh, 600px); }
+  #viewer .stage { flex: 1; min-width: 0; background: var(--soft); border-radius: 14px; overflow: hidden; }
+  #viewer img { width: 100%; height: 100%; object-fit: contain; display: block; }
+  #viewer .side { width: 270px; flex: none; display: flex; flex-direction: column; min-height: 0; padding: 6px 2px 0 0; }
+  #viewer h2, #viewer p { -webkit-user-select: text; user-select: text; }
+  #viewer h3 { margin: 18px 0 6px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); }
+  #viewer-list { flex: 1; overflow: auto; min-height: 0; margin: 0 -8px; }
+  #viewer-list button { padding: 9px 10px; }
+  #viewer-list .plus { width: 20px; height: 20px; display: grid; place-items: center; color: var(--muted); }
+  .check { width: 20px; height: 20px; border-radius: 50%; flex: none; display: grid; place-items: center; border: 1.5px solid var(--faint); color: #fff; }
+  .check svg { width: 12px; height: 12px; stroke-width: 2.4; visibility: hidden; }
+  .on .check { background: var(--ok); border-color: transparent; }
+  .on .check svg { visibility: visible; }
+  #viewer-list .spin { width: 20px; height: 20px; }
+  #viewer-note { min-height: 18px; margin: 8px 0 0; font-size: 12px; }
+  #viewer .side > button { align-self: flex-end; margin-top: 8px; }
   .tile.leaving { opacity: .35; pointer-events: none; }
   .skeleton { animation: none; background: linear-gradient(100deg, var(--soft) 30%, var(--hover) 50%, var(--soft) 70%) 0 0 / 300% 100%; }
   .skeleton, .cell.wait { animation: shimmer 1.4s linear infinite; }
@@ -114,7 +174,7 @@
   /* fenêtres : confirmation et feuille de progression */
   dialog { border: none; border-radius: 24px; padding: 26px 28px 22px; width: min(480px, calc(100vw - 40px)); color: var(--ink);
            background: var(--card); box-shadow: 0 30px 80px rgba(22, 21, 26, .28); }
-  dialog:focus { outline: none; }  /* sans bouton, c'est la feuille qui prend le focus */
+  dialog:focus { outline: none; }  /* à l'ouverture le focus va sur la fenêtre, pas sur un bouton : l'anneau n'apparaît qu'au clavier (Tab) */
   dialog[open] { animation: rise .25s cubic-bezier(.2, .9, .3, 1.1); }
   @keyframes rise { from { opacity: 0; transform: translateY(12px) scale(.98); } }
   dialog::backdrop { background: color-mix(in srgb, var(--chrome) 62%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
@@ -197,19 +257,24 @@
 <aside aria-label="Playlists">
   <div class="brand"><i aria-hidden="true"></i>Frame Playlists</div>
   <h1>Playlists</h1>
-  <ul id="lists"></ul>
+  <ul id="lists" class="lists"></ul>
   <button id="new" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Nouvelle playlist</button>
+  <h1 class="second">Explorer</h1>
+  <ul class="lists"><li><button id="explore" type="button"><span class="name">Tableaux de musées</span></button></li></ul>
   <div class="about"><span id="version"></span><button id="updates" type="button" hidden>Rechercher une mise à jour</button></div>
 </aside>
 
 <main class="none">
   <header>
     <input id="title" aria-label="Nom de la playlist" spellcheck="false" maxlength="80">
-    <button id="del" class="ghost danger" type="button">Supprimer</button>
-  </header>
-  <div class="controls">
-    <span class="spacer"></span>
     <button id="add" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Ajouter des photos</button>
+    <button id="del" class="ghost" type="button" aria-label="Supprimer la playlist" title="Supprimer la playlist"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M6.8 7v4M9.2 7v4"/></svg></button>
+  </header>
+  <div class="controls" id="explore-bar">
+    <button id="back" type="button" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>Catégories</button>
+    <input id="search" type="search" placeholder="Rechercher un artiste ou un mot du titre (en anglais) : Monet, bridge, Venice…" aria-label="Rechercher un tableau" spellcheck="false">
+    <button id="import" class="primary" type="button" hidden>Importer</button>
+    <div id="filters"></div>
   </div>
   <section id="scroll" aria-label="Photos de la playlist"><div id="grid"></div></section>
   <footer>
@@ -220,7 +285,7 @@
   </footer>
 </main>
 
-<dialog id="dlg">
+<dialog id="dlg" tabindex="-1">
   <h2 id="dlg-title"></h2>
   <p id="dlg-text"></p>
   <div class="actions">
@@ -229,7 +294,7 @@
   </div>
 </dialog>
 
-<dialog id="send" aria-labelledby="send-title">
+<dialog id="send" aria-labelledby="send-title" tabindex="-1">
   <h2 id="send-title">Envoyer sur la TV</h2>
   <p id="send-sub"></p>
   <div class="opts">
@@ -247,8 +312,23 @@
   </div>
 </dialog>
 
+<!-- explorer : un tableau en grand, à ajouter à une playlist -->
+<dialog id="viewer" aria-labelledby="viewer-title" tabindex="-1">
+  <div class="view">
+    <div class="stage"><img id="viewer-img" alt=""></div>
+    <div class="side">
+      <h2 id="viewer-title"></h2>
+      <p id="viewer-sub"></p>
+      <h3>Ajouter à</h3>
+      <ul id="viewer-list" class="lists"></ul>
+      <p id="viewer-note" role="status"></p>
+      <button type="button" id="viewer-close">Fermer</button>
+    </div>
+  </div>
+</dialog>
+
 <!-- feuille de progression : import de photos et envoi sur la TV -->
-<dialog id="sheet" aria-labelledby="sheet-title">
+<dialog id="sheet" aria-labelledby="sheet-title" tabindex="-1">
   <h2 id="sheet-title"></h2>
   <p id="sheet-sub"></p>
   <div id="sheet-visual"></div>
@@ -268,7 +348,7 @@ const ICON = { ok: '<svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path
                ko: '<svg class="ko" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>' };
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let api, state = null, current = null, working = false;
+let api, state = null, current = null, working = false, explore = null;
 
 function toast(msg, ms = 3500) {
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
@@ -283,7 +363,7 @@ function ask(title, text, okLabel, danger = false, cancelLabel = "Annuler") {
     const done = (v) => { dlg.close(); resolve(v); };
     ok.onclick = () => done(true); $("dlg-cancel").onclick = () => done(false);
     dlg.oncancel = () => resolve(false);
-    dlg.showModal(); $("dlg-cancel").focus();
+    dlg.showModal(); dlg.focus();
   });
 }
 
@@ -295,7 +375,7 @@ function askSend() {
     const done = (v) => { dlg.close(); resolve(v); };
     $("send-ok").onclick = () => done(true); $("send-cancel").onclick = () => done(false);
     dlg.oncancel = () => resolve(false);
-    dlg.showModal(); $("send-ok").focus();
+    dlg.showModal(); dlg.focus();
   });
 }
 
@@ -315,10 +395,274 @@ function renderLists() {
     b.innerHTML = `<span class="name"></span>${p.id === state.active ? '<span class="live" title="Playlist actuellement sur la TV">TV</span>' : ""}<span class="meta"></span>`;
     b.querySelector(".name").textContent = p.name;
     b.querySelector(".meta").textContent = p.count;
-    b.setAttribute("aria-current", String(p.id === current?.id));
+    b.setAttribute("aria-current", String(!explore && p.id === current?.id));
     b.onclick = () => open(p.id);
     li.append(b); ul.append(li);
   }
+  $("explore").setAttribute("aria-current", String(!!explore));
+}
+
+// ------------------------------------------------------------ explorer : une base de tableaux de musées
+// Accueil : des cartes de catégories (styles, époques, sujets). Dès qu'on cherche ou qu'on filtre : des résultats,
+// avec des filtres qui se combinent. Les aperçus (400 px) restent en mémoire ; rien n'est téléchargé en grand avant l'ajout.
+// explore vaut null (mes playlists) ou finder.
+
+const finder = { q: "", style: [], period: [], subject: [], source: [], works: [], page: 0, more: false, loading: false, error: "", run: 0 };
+const GROUPS = [["style", "styles", "Styles", "Style"], ["period", "periods", "Époques", "Époque"], ["subject", "subjects", "Sujets", "Sujet"]];
+let facets = null, coversLoading = false;
+const filtered = () => !!(finder.q || finder.style.length || finder.period.length || finder.subject.length || finder.source.length);
+const previews = new Map();  // aperçus déjà reçus : une nouvelle recherche qui ramène les mêmes tableaux ne redemande rien
+
+async function fetchPreview(t) {
+  if (t.preview || (t.preview = previews.get(t.id))) return;
+  try { const r = await api.museum_preview(t.id); if (r?.src) t.preview = r.src; } catch (e) { /* tuile grise */ }
+  if (t.preview) { previews.set(t.id, t.preview); if (previews.size > 800) previews.delete(previews.keys().next().value); }
+}
+
+function pool(items, job, n = 4) {  // n tâches à la fois
+  const todo = [...items];
+  const worker = async () => { for (let it; (it = todo.shift());) await job(it); };
+  return Promise.all(Array.from({ length: n }, worker));
+}
+
+function showPreview(t) {
+  if (t.preview && t.img?.isConnected) { t.img.src = t.preview; t.img.parentNode.classList.remove("skeleton"); }
+}
+
+async function openExplorer() {
+  if (working) return;
+  explore = finder; renderLists(); render();
+  if (!facets) {
+    try { const r = await api.museum_facets(); if (r && !r.error) facets = r; } catch (e) { /* réessai à la prochaine ouverture */ }
+    if (explore) render();
+  }
+}
+
+async function runSearch(next = false) {
+  const run = ++finder.run;
+  if (!next) { finder.works = []; finder.page = 0; finder.more = false; }
+  finder.loading = true; finder.error = ""; render();
+  let r;
+  try { r = await api.museum_search({ q: finder.q, style: finder.style, period: finder.period, subject: finder.subject, source: finder.source, page: finder.page + 1 }); }
+  catch (e) { r = { error: String(e?.message || e) }; }
+  if (run !== finder.run) return;  // une recherche plus récente est partie
+  finder.loading = false;
+  if (!r || r.error) finder.error = r?.error || "Erreur inconnue";
+  else { finder.works.push(...r.works); finder.page++; finder.more = r.more; }
+  if (explore) render();
+}
+
+function refine() {  // après un changement de recherche ou de filtre
+  if (filtered()) return runSearch();
+  finder.run++; finder.works = []; finder.loading = false; finder.error = "";
+  render();
+}
+
+function setFilter(key, value) { finder[key] = [value]; refine(); }  // clic sur une carte de catégorie
+
+let refining;
+function refineSoon() {  // plusieurs cases cochées d'affilée ne lancent qu'une recherche
+  renderFilters(); clearTimeout(refining); refining = setTimeout(refine, 600);
+}
+
+function resetExplorer() { clearTimeout(refining); Object.assign(finder, { q: "", style: [], period: [], subject: [], source: [] }); $("search").value = ""; refine(); }
+
+function exploreError(text, retry) {
+  const grid = $("grid");
+  grid.insertAdjacentHTML("beforeend", `<div class="empty"><strong>Impossible de joindre les musées</strong><span></span><br><button type="button" id="explore-retry">Réessayer</button></div>`);
+  grid.querySelector(".empty span").textContent = text;
+  $("explore-retry").onclick = retry;
+}
+
+function pictureTile(t, kind) {
+  const d = document.createElement("button"); d.type = "button"; d.className = `tile ${kind}`;
+  d.innerHTML = `<img alt="" draggable="false"><span class="cap"><b></b><span></span></span>`;
+  t.img = d.querySelector("img");
+  if (t.preview) t.img.src = t.preview; else d.classList.add("skeleton");
+  return d;
+}
+
+function renderHome() {
+  const grid = $("grid");
+  grid.className = "cards";
+  if (!facets) { for (let i = 0; i < 9; i++) grid.append(Object.assign(document.createElement("div"), { className: "tile skeleton" })); return; }
+  const cards = [];
+  for (const [key, list, title] of GROUPS) {
+    grid.append(Object.assign(document.createElement("h2"), { textContent: title }));
+    for (const c of facets[list]) {
+      c.id = c.cover; cards.push(c);
+      const b = pictureTile(c, "card");
+      if (!c.cover) b.classList.remove("skeleton");
+      b.querySelector("b").textContent = c.name;
+      b.onclick = () => setFilter(key, c.name);
+      grid.append(b);
+    }
+  }
+  if (coversLoading) return;
+  coversLoading = true;
+  pool(cards.filter((c) => c.cover && !c.preview), async (c) => { await fetchPreview(c); showPreview(c); }).then(() => { coversLoading = false; });
+}
+
+// Une ligne de filtres : chaque pastille ouvre un petit menu, et affiche la valeur choisie.
+const FILTERS = [...GROUPS.map(([key, list, , label]) => [key, label, () => facets[list].map((c) => c.name)]), ["source", "Musée", () => facets.sources]];
+let openMenu = null;
+
+function renderFilters() {
+  const bar = $("filters"); bar.replaceChildren();
+  if (!facets) return;
+  for (const [key, label, names] of FILTERS) {
+    const wrap = document.createElement("div"); wrap.className = "menu";
+    const chip = document.createElement("button"); chip.type = "button"; chip.className = "chip";
+    chip.innerHTML = `<span></span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>`;
+    const picked = finder[key];
+    chip.firstChild.textContent = picked.length > 1 ? `${label} · ${picked.length}` : picked[0] || label;
+    chip.setAttribute("aria-pressed", String(!!picked.length)); chip.setAttribute("aria-expanded", String(openMenu === key)); chip.setAttribute("aria-label", `${label} : ${picked.join(", ") || "tous"}`);
+    chip.onclick = (e) => { e.stopPropagation(); openMenu = openMenu === key ? null : key; renderFilters(); };
+    wrap.append(chip);
+    if (openMenu === key) {
+      const pop = document.createElement("div"); pop.className = "pop"; pop.setAttribute("role", "menu");
+      const item = (text, value) => {
+        const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "menuitemcheckbox");
+        b.setAttribute("aria-checked", String(value ? picked.includes(value) : !picked.length));
+        b.innerHTML = `<span></span>${ICON.ok}`; b.firstChild.textContent = text;
+        b.onclick = (e) => {  // le menu reste ouvert : on peut cocher plusieurs choix
+          e.stopPropagation();
+          if (!value) { if (!picked.length) return; finder[key] = []; }
+          else finder[key] = picked.includes(value) ? picked.filter((v) => v !== value) : [...picked, value];
+          refineSoon();
+        };
+        pop.append(b);
+      };
+      item(key === "source" ? "Tous les musées" : "Tout", "");
+      pop.append(document.createElement("hr"));
+      for (const name of names()) item(name, name);
+      wrap.append(pop);
+    }
+    bar.append(wrap);
+  }
+  if (filtered()) {
+    const c = Object.assign(document.createElement("button"), { type: "button", id: "clear", textContent: "Tout effacer" });
+    c.onclick = () => resetExplorer();
+    bar.append(c);
+  }
+}
+
+function renderResults() {
+  const grid = $("grid"), w = finder.works;
+  if (finder.error) return exploreError(finder.error, () => runSearch());
+  if (finder.loading && !w.length) { for (let i = 0; i < 12; i++) grid.append(Object.assign(document.createElement("div"), { className: "tile skeleton" })); return; }
+  if (!w.length) {
+    grid.insertAdjacentHTML("beforeend", `<div class="empty"><strong>Aucun tableau</strong>Essaie avec moins de filtres, ou un mot en anglais : les musées décrivent leurs œuvres en anglais.</div>`);
+    return;
+  }
+  grid.append(Object.assign(document.createElement("p"), { className: "count", textContent: `${plural(w.length, "tableau", "tableaux")}${finder.more ? " affichés" : ""} · domaine public · clique pour voir en grand` }));
+  for (const t of w) {
+    const d = pictureTile(t, "pick"); d.title = t.caption; t.img.alt = t.title;
+    d.querySelector("b").textContent = t.title;
+    d.querySelector(".cap span").textContent = [t.artist, t.date].filter(Boolean).join(", ");
+    d.onclick = () => openViewer(t);
+    grid.append(d);
+  }
+  if (finder.more) {
+    const b = Object.assign(document.createElement("button"), { type: "button", id: "more", textContent: finder.loading ? "Chargement…" : "Afficher plus de tableaux", disabled: finder.loading });
+    b.onclick = () => runSearch(true);
+    grid.append(b);
+  }
+  const run = finder.run;
+  if (finder.previewing === run) return;
+  finder.previewing = run;
+  pool(w.filter((t) => !t.preview), async (t) => {
+    if (finder.run !== run || !explore) return;  // recherche remplacée ou Explorer quitté : on reprendra au prochain affichage
+    await fetchPreview(t); showPreview(t);
+  }, 6).then(() => { if (finder.previewing === run) finder.previewing = null; });
+}
+
+function renderExplore() {
+  $("title").value = "Explorer"; $("title").disabled = true;
+  const on = filtered(), n = finder.works.length;
+  $("back").hidden = !on;
+  $("import").hidden = !on || !n; $("import").textContent = `Importer ces ${plural(n, "tableau", "tableaux")}`;
+  if (document.activeElement !== $("search")) $("search").value = finder.q;
+  renderFilters();
+  if (on) renderResults(); else renderHome();
+}
+
+let viewing = null;
+
+// Un clic sur une playlist y ajoute le tableau (téléchargé en grand à ce moment-là), un second clic le retire.
+// t.added : playlist -> SHA de la photo ajoutée ; t.busy : playlists en cours.
+function renderTargets() {
+  const t = viewing, ul = $("viewer-list");
+  if (!t) return;
+  ul.replaceChildren();
+  const row = (label, meta, pid) => {
+    const li = document.createElement("li"), b = document.createElement("button"); b.type = "button";
+    const on = !!t.added?.[pid], busy = t.busy?.has(pid);
+    b.className = on ? "on" : "";
+    b.innerHTML = pid === "" ? `<span class="plus"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></span><span class="name"></span>`
+                             : `<span class="name"></span><span class="meta"></span>${busy ? '<span class="spin"></span>' : `<span class="check">${ICON.ok}</span>`}`;
+    b.querySelector(".name").textContent = label;
+    if (pid !== "") { b.querySelector(".meta").textContent = meta; b.setAttribute("aria-pressed", String(on)); }
+    b.disabled = !!busy || (pid === "" && t.busy?.size > 0);
+    b.onclick = () => { if (pid === "") { t.naming = true; renderTargets(); } else toggleTarget(t, pid); };
+    li.append(b); ul.append(li);
+  };
+  if (t.naming) {  // on nomme la playlist avant de la créer
+    const li = document.createElement("li"), input = Object.assign(document.createElement("input"), { placeholder: "Nom de la playlist, puis Entrée", maxLength: 80, spellcheck: false });
+    input.setAttribute("aria-label", "Nom de la nouvelle playlist");
+    const stop = () => { t.naming = false; renderTargets(); };
+    input.onkeydown = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); stop(); }
+      if (e.key === "Enter") { const name = input.value.trim(); t.naming = false; if (name) toggleTarget(t, "", name); else renderTargets(); }
+    };
+    input.onblur = () => { if (t.naming && !input.value.trim()) stop(); };
+    li.append(input); ul.append(li); input.focus();
+  } else row("Nouvelle playlist", "", "");
+  for (const p of state.playlists) row(p.name, p.count, p.id);
+}
+
+async function toggleTarget(t, pid, newName) {
+  const say = (msg) => { if (viewing === t) $("viewer-note").textContent = msg; };
+  t.added ||= {}; t.busy ||= new Set();
+  try {
+    if (pid === "") { pid = (await call("create", newName)).id; state = await call("state"); }
+    const name = state.playlists.find((p) => p.id === pid)?.name || "la playlist";
+    t.busy.add(pid); renderTargets();
+    if (t.added[pid]) {
+      await call("remove_photo", pid, t.added[pid]); delete t.added[pid];
+      say(`Retiré de « ${name} »`);
+    } else {
+      say("Téléchargement en haute définition…");
+      let sha = Object.values(t.added)[0];  // déjà dans une autre playlist : pas besoin de le retélécharger
+      if (!sha) { const r = await api.import_work(t.id, t.caption); if (!r?.sha) throw new Error(r?.error || "import impossible"); sha = r.sha; }
+      await call("append_photos", pid, [sha]); t.added[pid] = sha;
+      say(`Ajouté à « ${name} »`);
+    }
+    state = await call("state"); renderLists();
+  } catch (e) {
+    say(`Échec : ${e?.message || e}`);
+  }
+  t.busy.delete(pid); renderTargets();
+}
+
+function openViewer(t) {  // vignette tout de suite, puis l'image en grand (gardée seulement le temps de l'affichage)
+  viewing = t;
+  const img = $("viewer-img"); img.src = t.preview || ""; img.alt = t.title;
+  $("viewer-title").textContent = t.title;
+  $("viewer-sub").textContent = [[t.artist, t.date].filter(Boolean).join(", "), ...(t.tags || []), t.source].filter(Boolean).join(" · ");
+  $("viewer-note").textContent = "";
+  renderTargets();
+  $("viewer").showModal(); $("viewer").focus();
+  api.museum_preview(t.id, true).then((r) => { if (r?.src && viewing === t) img.src = r.src; }).catch(() => {});
+}
+
+async function importExplore() {
+  const works = [...finder.works];
+  if (!works.length || working) return;
+  const p = await call("create", finder.style[0] || finder.subject[0] || finder.q || finder.period[0] || "Tableaux de musées");
+  explore = null;
+  await refresh(p.id);
+  importPhotos(works.map((t) => ({ name: t.title, preview: t.preview, load: () => api.import_work(t.id, t.caption) })), "les musées");
 }
 
 async function refresh(selectId) {
@@ -333,6 +677,7 @@ async function refresh(selectId) {
 
 async function open(id) {
   const meta = state.playlists.find((p) => p.id === id);
+  explore = null;
   if (current?.id !== id && meta) {  // squelette pendant le chargement des vignettes
     current = { id, name: meta.name, photos: [], thumbs: [], shuffle: true, interval: 1440, loading: meta.count };
     renderLists(); render();
@@ -345,7 +690,7 @@ async function open(id) {
 function tile(t, i) {
   const d = document.createElement("div"); d.className = "tile";
   d.innerHTML = `<img alt="Photo ${i + 1}" draggable="false"><span class="n">${i + 1}</span><button class="rm" type="button" aria-label="Retirer la photo ${i + 1}">${ICON.ko}</button>`;
-  d.querySelector("img").src = t.src;
+  d.querySelector("img").src = t.src; d.title = t.caption || "";
   d.querySelector(".rm").onclick = async () => {
     d.classList.add("leaving");
     try { await call("remove_photo", current.id, t.sha); } catch (e) { d.classList.remove("leaving"); return; }
@@ -356,10 +701,12 @@ function tile(t, i) {
 
 function render() {
   const has = !!current, loading = has && current.loading !== undefined;
-  document.querySelector("main").classList.toggle("none", !has);
+  const main = document.querySelector("main");
+  main.classList.toggle("explore", !!explore); main.classList.toggle("none", !has && !explore);
   for (const id of ["title", "del", "shuffle", "ordered", "interval", "add"]) $(id).disabled = !has || loading;
   $("push").disabled = !has || loading || !current.photos.length;
-  const grid = $("grid"); grid.replaceChildren();
+  const grid = $("grid"); grid.replaceChildren(); grid.className = "";
+  if (explore) return renderExplore();
   if (!has) {
     $("title").value = "";
     grid.innerHTML = `<div class="empty"><strong>Aucune playlist</strong>Crée ta première playlist, ajoute des photos, puis envoie-la sur ta Frame.<br><button type="button" class="primary" id="empty-new">Nouvelle playlist</button></div>`;
@@ -453,7 +800,7 @@ const sheet = {
       return li;
     }));
     this.note(note); this.bar(0, 0);
-    if (!$("sheet").open) $("sheet").showModal();
+    if (!$("sheet").open) { $("sheet").showModal(); $("sheet").focus(); }
     return this.run;
   },
   li(key) { return $("sheet-steps").querySelector(`[data-key="${key}"]`); },
@@ -491,7 +838,6 @@ const sheet = {
       if (primary) b.className = "primary";
       b.onclick = fn; box.append(b);
     }
-    box.lastElementChild?.focus();
   },
   close() { this.running = false; this.run++; if ($("sheet").open) $("sheet").close(); },
 };
@@ -590,13 +936,13 @@ function toBase64(file) {
 }
 
 // items : [{ name, preview (URL facultative), load() -> {sha, src} | {error} }]
-async function importPhotos(items) {
+async function importPhotos(items, museum = "") {
   if (working || !current) return;
   working = true;
   const pid = current.id, total = items.length;
-  const run = sheet.open({ title: `Ajout de ${plural(total, "photo", "photos")}`, sub: `dans « ${current.name} »`,
-    steps: [["convert", "Conversion au format de la TV (4K, JPEG)"], ["append", "Ajout à la playlist"]],
-    note: "Chaque photo est redimensionnée et convertie une fois pour toutes. Les photos HEIC ou très grandes prennent quelques secondes chacune." });
+  const run = sheet.open({ title: museum ? `Import de ${plural(total, "tableau", "tableaux")}` : `Ajout de ${plural(total, "photo", "photos")}`, sub: `dans « ${current.name} »`,
+    steps: [["convert", museum ? `Téléchargement depuis ${museum}` : "Conversion au format de la TV (4K, JPEG)"], ["append", "Ajout à la playlist"]],
+    note: museum ? "Chaque tableau est téléchargé en haute définition, une fois pour toutes. Compte quelques secondes par tableau." : "Chaque photo est redimensionnée et convertie une fois pour toutes. Les photos HEIC ou très grandes prennent quelques secondes chacune." });
   const strip = document.createElement("div"); strip.className = "strip";
   const cells = items.map((it) => {
     const c = document.createElement("div"); c.className = "cell wait"; c.title = it.name;
@@ -630,7 +976,7 @@ async function importPhotos(items) {
     }
   }
   await Promise.all([worker(), worker(), worker()]);
-  for (const it of items) if (it.preview) URL.revokeObjectURL(it.preview);
+  if (!museum) for (const it of items) if (it.preview) URL.revokeObjectURL(it.preview);
 
   const good = shas.filter(Boolean);
   sheet.step("append"); sheet.bar(0, 0);
@@ -659,12 +1005,12 @@ async function importPhotos(items) {
 
 // glisser-déposer : sans preventDefault, la fenêtre ouvrirait l'image au lieu de l'importer
 let dragDepth = 0;
-window.addEventListener("dragenter", (e) => { e.preventDefault(); if (current && !working) { dragDepth++; document.body.classList.add("dragging"); } });
+window.addEventListener("dragenter", (e) => { e.preventDefault(); if (current && !explore && !working) { dragDepth++; document.body.classList.add("dragging"); } });
 window.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => {
   e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
-  if (working) return;
+  if (working || explore) return;
   if (!current || current.loading !== undefined) { toast("Crée d'abord une playlist, puis glisse tes photos dedans."); return; }
   const files = [...(e.dataTransfer?.files || [])];
   if (!files.length) { toast("Aucun fichier reçu. Depuis Photos, glisse les vignettes elles-mêmes, ou exporte-les d'abord."); return; }
@@ -701,6 +1047,18 @@ window.addEventListener("pywebviewready", async () => {
   };
   $("updates").onclick = () => api.check_updates();
   $("pair").onclick = () => connectTV();
+  $("import").onclick = () => importExplore();
+  $("explore").onclick = () => openExplorer();
+  document.addEventListener("click", () => { if (openMenu) { openMenu = null; renderFilters(); } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && openMenu) { openMenu = null; renderFilters(); } });
+  $("back").onclick = () => resetExplorer();
+  let typing;
+  const typed = (delay) => { clearTimeout(typing); typing = setTimeout(() => { const q = $("search").value.trim(); if (q !== finder.q) { finder.q = q; refine(); } }, delay); };
+  $("search").oninput = () => typed(450);
+  $("search").onkeydown = (e) => { if (e.key === "Enter") typed(0); };
+  $("viewer-close").onclick = () => $("viewer").close();
+  $("viewer").onclose = () => { viewing = null; $("viewer-img").removeAttribute("src"); };
+
   await refresh();
   // premier lancement : on propose tout de suite de connecter la télé
   tvStatus().then((s) => { if (!s.paired) connectTV(); });

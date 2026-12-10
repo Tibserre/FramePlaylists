@@ -211,7 +211,7 @@ def connect(host: str):
     if not TOKEN.exists():
         pair(host)
     TOKEN.chmod(0o600)
-    if not TOKEN.read_text().strip().isdigit():  # tokens Samsung : numériques ; évite une demande d'autorisation inutile
+    if not TOKEN.read_text(encoding="utf-8").strip().isdigit():  # tokens Samsung : numériques ; évite une demande d'autorisation inutile
         raise Fail(EXIT_UNAUTHORIZED, f"Token corrompu dans {TOKEN}. Supprime-le puis lance `frame-art pair` devant la TV.")
     # > 30 s : la TV doit pouvoir répondre ms.channel.timeOut avant nous (sinon on relance une 2e demande)
     tv = SamsungTVWS(host, port=8002, token_file=str(TOKEN), timeout=40, name=CLIENT_NAME)
@@ -230,7 +230,7 @@ def connect(host: str):
 
 def load_config(path: Path) -> dict:
     try:
-        cfg = tomllib.loads(path.read_text())
+        cfg = tomllib.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
         raise Fail(EXIT_CONFIG, f"Config introuvable : {path}")
     except tomllib.TOMLDecodeError as e:
@@ -265,7 +265,7 @@ def active_period(cfg: dict, today: dt.date) -> dict:
 
 def load_manifest() -> dict:
     try:
-        return json.loads(MANIFEST.read_text())
+        return json.loads(MANIFEST.read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError):
         return {"images": {}}
 
@@ -273,7 +273,7 @@ def load_manifest() -> dict:
 def save_manifest(m: dict) -> None:
     STATE_DIR.mkdir(parents=True, exist_ok=True, mode=0o700)
     tmp = MANIFEST.with_suffix(".tmp")
-    tmp.write_text(json.dumps(m, indent=2, ensure_ascii=False))
+    tmp.write_text(json.dumps(m, indent=2, ensure_ascii=False), encoding="utf-8")
     tmp.replace(MANIFEST)  # écriture atomique
 
 
@@ -488,7 +488,7 @@ def main(argv=None) -> int:
     cfg_path = Path(args.config).expanduser().resolve()
     if not args.host and cfg_path.exists():
         try:
-            args.host = tomllib.loads(cfg_path.read_text()).get("host") or None
+            args.host = tomllib.loads(cfg_path.read_text(encoding="utf-8")).get("host") or None
         except tomllib.TOMLDecodeError:
             pass
     try:

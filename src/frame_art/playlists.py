@@ -53,7 +53,7 @@ def check_sha(sha: str) -> str:
 
 def load() -> dict:
     try:
-        return json.loads(DB.read_text())
+        return json.loads(DB.read_text(encoding="utf-8"))
     except (FileNotFoundError, json.JSONDecodeError):
         return {"playlists": [], "active": None, "pushed_at": None}
 
@@ -61,7 +61,7 @@ def load() -> dict:
 def save(db: dict) -> None:
     LIB.mkdir(parents=True, exist_ok=True)
     tmp = DB.with_suffix(".tmp")
-    tmp.write_text(json.dumps(db, indent=2, ensure_ascii=False))
+    tmp.write_text(json.dumps(db, indent=2, ensure_ascii=False), encoding="utf-8")
     tmp.replace(DB)
 
 
@@ -167,6 +167,15 @@ def remove_photo(pid: str, sha: str) -> dict:
     save(db)
     gc(db)
     return pl
+
+
+@locked
+def set_caption(sha: str, text: str) -> None:
+    """Légende d'un tableau importé d'un musée (titre, artiste, source).
+    shortcut: les légendes des photos supprimées restent dans le fichier, à purger dans gc si ça grossit."""
+    db = load()
+    db.setdefault("captions", {})[check_sha(sha)] = text
+    save(db)
 
 
 def gc(db: dict) -> None:

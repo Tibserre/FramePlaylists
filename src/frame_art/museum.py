@@ -1,0 +1,394 @@
+"""Explorer : une base de tableaux du domaine public. Chicago et Cleveland sont interrogés en direct (API ouvertes,
+sans clé) ; Washington, qui n'a pas d'API de recherche, passe par un petit index embarqué (data/nga.json).
+
+On cherche par texte et on filtre par style, époque, sujet et musée. Dans un filtre, plusieurs choix
+s'additionnent (impressionnisme OU réalisme) ; entre filtres, ils se croisent (ET des paysages).
+Rien n'est embarqué dans l'app : les résultats et les aperçus viennent des musées à la demande. Pour ne pas
+redemander deux fois la même chose, les réponses des musées et les vignettes sont gardées dans le dossier de
+cache du système (borné, effaçable sans risque). Une image n'est téléchargée en grand qu'à l'ajout à une playlist.
+
+Le Met n'est pas branché : son API demande une requête par tableau et bloque après une centaine d'appels.
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import itertools
+import json
+import os
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import requests
+from PIL import Image
+
+from frame_art import cli, playlists as P
+
+HEADERS = {"User-Agent": "FramePlaylists (https://github.com/Tibserre/FramePlaylists)",
+           "AIC-User-Agent": "FramePlaylists (https://github.com/Tibserre/FramePlaylists)"}
+MIN_W = 1600                     # en dessous, trop flou sur une TV 4K
+MIN_RATIO, MAX_RATIO = 1.2, 2.4  # format paysage (TV 16:9), sans les rouleaux panoramiques
+PAGE = 100                       # tableaux demandés à chaque musée par page, avant le tri par format
+
+AIC, CMA, NGA = "Art Institute of Chicago", "Cleveland Museum of Art", "National Gallery of Art"
+AIC_API = "https://api.artic.edu/api/v1/artworks/search"
+AIC_IIIF = "https://www.artic.edu/iiif/2/{}/full/{},/0/default.jpg"
+AIC_MAX_W = 3000  # largeur maximale servie par le musée
+CMA_API = "https://openaccess-api.clevelandart.org/api/artworks/"
+NGA_IIIF = "https://api.nga.gov/iiif/{}/full/{},/0/default.jpg"
+NGA_INDEX = Path(__file__).parent / "data" / "nga.json"  # construit par macos/nga_index.py
+NGA_PAGE = 50
+
+# Filtres : nom affiché -> (valeur du champ à Chicago, paramètres de recherche à Cleveland, style à Washington).
+# Cleveland n'a pas de champ « style » ni « sujet » : on y cherche le mot dans toute la notice.
+STYLES = {
+    "Impressionnisme": ("Impressionism", {"q": "impressionism"}, "Impressionist"),
+    "Post-impressionnisme": ("Post-Impressionism", {"q": "post-impressionism"}, "Post-Impressionist"),
+    "Réalisme": ("Realism", {"q": "realism"}, "Realist"),
+    "Romantisme": ("romantic", {"q": "romanticism"}, "Romantic"),
+    "École de Barbizon": ("Barbizon School", {"q": "barbizon"}, None),
+    "Modernisme": ("Modernism", {"q": "modernism"}, None),
+    "Renaissance": ("Renaissance", {"q": "renaissance"}, "Renaissance"),
+    "Baroque": ("Baroque", {"q": "baroque"}, "Baroque"),
+    "Rococo": ("Rococo", {"q": "rococo"}, "Rococo"),
+    "Néoclassicisme": ("Neoclassicism", {"q": "neoclassical"}, "Neoclassic"),
+    "Art naïf": ("Folk Art", {"q": "folk art"}, "Naive"),
+    "Art japonais": ("Japanese (culture or style)", {"department": "Japanese Art"}, None),
+    "Art chinois": ("Chinese (culture or style)", {"department": "Chinese Art"}, None),
+}
+# nom affiché -> (sujet à Chicago, mot cherché à Cleveland, mots-clés à Washington, comparés sans la casse)
+SUBJECTS = {
+    "Paysages": ("landscapes", "landscape", ("landscape", "riverscape")),
+    "Mer et bateaux": ("boats", "sea", ("marine", "coast", "harbor", "ship", "boat", "beach")),
+    "Rivières": ("river", "river", ("waterway", "river")),
+    "Montagnes": ("mountains", "mountain", ("mountain",)),
+    "Arbres et forêts": ("trees", "forest", ("forest", "tree", "woodland")),
+    "Ciels": ("clouds", "clouds", ("sky", "cloud", "sunset", "time of day")),
+    "Fleurs": ("flowers", "flowers", ("flower",)),
+    "Natures mortes": ("still life", "still life", ("still life",)),
+    "Animaux": ("animals", "animals", ("mammal", "horse", "bird", "animal", "dog", "cattle", "buffalo")),
+    "Villes et bâtiments": ("buildings", "city", ("urban scene", "village", "topographical", "architecture", "venice", "paris")),
+    "Scènes de vie": ("leisure", "genre scene", ("genre", "daily life", "amusement", "rustic")),
+    "Hiver": ("snow", "winter", ("winter", "snow")),
+}
+PERIODS = {  # (première année, dernière année)
+    "Avant 1500": (-5000, 1499),
+    "XVIe siècle": (1500, 1599),
+    "XVIIe siècle": (1600, 1699),
+    "XVIIIe siècle": (1700, 1799),
+    "XIXe siècle": (1800, 1899),
+    "XXe siècle": (1900, 2100),
+}
+STYLE_NAMES = {v[0]: k for k, v in STYLES.items()} | {v[2]: k for k, v in STYLES.items() if v[2]}
+# Image de couverture de chaque catégorie (identifiant de tableau), choisie une fois pour toutes :
+# la page d'accueil d'Explorer s'affiche sans lancer une recherche par carte.
+COVERS = {
+    "Romantisme": "nga-c49fa4a0-1e3a-4038-b7dd-ad9036146e73",
+    "Rococo": "nga-fc864ff2-edf7-44cd-bd9e-0fa0d167d816",
+    "Art naïf": "nga-89c7ca73-4ed4-4060-a980-091e73f67cd7",
+    "Impressionnisme": "aic-6644829f-f292-c5c4-a73c-0356a6fdbf0d",
+    "Post-impressionnisme": "aic-2d484387-2509-5e8e-2c43-22f9981972eb",
+    "Réalisme": "aic-5dca7347-c6dc-24dd-d073-d705b9cdc575",
+    "École de Barbizon": "aic-ad3280c6-611a-c136-29b8-8f303a02f416",
+    "Modernisme": "aic-50034c7f-ce51-00f1-430e-a6f7efc233fc",
+    "Renaissance": "aic-aa870b0d-5a1b-660a-6dc6-56c12109cf6e",
+    "Baroque": "aic-d9bde524-38b2-4262-3338-e4d06a50746d",
+    "Néoclassicisme": "aic-2cdaa4b6-c9d0-7230-952b-690b8e1cf4df",
+    "Art japonais": "aic-86e919b9-d366-b3ca-d26f-4c16880474a3",
+    "Art chinois": "aic-48450f9e-295e-604b-851e-ad66a30712a5",
+    "Paysages": "aic-a38e2828-ec6f-ece1-a30f-70243449197b",
+    "Mer et bateaux": "aic-95be2572-b53d-8e7b-abc9-10eb48d4fa5d",
+    "Rivières": "aic-237c25a2-6051-a8e7-1610-a01938d4deab",
+    "Montagnes": "aic-d4ca6321-8656-3d3f-a362-2ee297b2b813",
+    "Arbres et forêts": "aic-18dd28cc-ae57-b852-cbc4-d184c6f0555d",
+    "Ciels": "aic-8641479e-c93e-f1a8-9925-19be061706da",
+    "Fleurs": "aic-0729fbba-51e3-a2d7-6d4d-61c2be62af3f",
+    "Natures mortes": "aic-52ac8996-3460-cf71-cb42-5c4d0aa29b74",
+    "Animaux": "aic-65db9e21-83c3-1cc6-7240-1e1996d87f52",
+    "Villes et bâtiments": "aic-f8fd76e9-c396-5678-36ed-6a348c904d27",
+    "Scènes de vie": "aic-78c80988-6524-cec7-c661-a4c0a706d06f",
+    "Hiver": "aic-fa96ef54-c3b1-8f4d-390a-219f7bc64c4a",
+    "Avant 1500": "aic-97908967-4d35-cde9-6d90-7e90d3fa1dd6",
+    "XVIe siècle": "aic-5f5b4009-7e1c-2e07-8b3e-ae59a3cf9c4c",
+    "XVIIe siècle": "aic-f2021182-1302-f76f-97f1-4e7850030e3b",
+    "XVIIIe siècle": "aic-4c44ca9b-ed2f-154a-2d2e-c3f25ff9e7a2",
+    "XIXe siècle": "aic-0f1cc0e0-e42e-be16-3f71-2022da38cb93",
+    "XXe siècle": "aic-18ab0c35-e35c-0216-9afd-f93357920db1",
+}
+
+CACHE = Path(os.environ.get("FRAME_PLAYLISTS_CACHE", "~/Library/Caches/FramePlaylists")).expanduser()
+API_TTL = 7 * 86400     # une réponse de musée sert une semaine
+MAX_THUMBS = 3000       # vignettes gardées sur disque (environ 100 Mo au plus)
+MAX_CMA_REQUESTS = 6    # Cleveland n'a pas de « OU » : une requête par combinaison style × sujet
+
+_found: dict[tuple, dict] = {}  # recherche -> résultat
+_api: dict[str, dict] = {}      # requête -> réponse du musée (copie mémoire du cache disque)
+_nga: list | None = None        # index de Washington, chargé à la première recherche
+_images: dict[str, dict] = {}   # tableau -> adresses de ses images (jamais fournies par l'interface)
+
+
+def fits(width, height) -> bool:
+    try:
+        w, h = int(width), int(height)
+    except (TypeError, ValueError):
+        return False
+    return w >= MIN_W and h > 0 and MIN_RATIO <= w / h <= MAX_RATIO
+
+
+def caption(title, artist, date, source) -> str:
+    who = ", ".join(x for x in (artist, date) if x)
+    return " · ".join(x for x in (title, who, source) if x)
+
+
+def aic_images(image_id: str, width: int = AIC_MAX_W) -> dict:
+    return {"small": AIC_IIIF.format(image_id, 400), "big": AIC_IIIF.format(image_id, 1200),
+            "full": AIC_IIIF.format(image_id, min(AIC_MAX_W, width))}
+
+
+def work(wid, title, artist, date, source, tags, images) -> dict:
+    _images[wid] = images
+    return {"id": wid, "title": title or "Sans titre", "artist": artist or "", "date": date or "", "source": source,
+            "tags": [t for t in tags if t], "caption": caption(title, artist, date, source)}
+
+
+def facets() -> dict:
+    """Catégories proposées sur l'accueil d'Explorer, avec leur image de couverture."""
+    def cards(names):
+        out = []
+        for name in names:
+            cover = COVERS.get(name, "")
+            if cover:
+                _images.setdefault(cover, (aic_images if cover.startswith("aic-") else nga_images)(cover[4:]))
+            out.append({"name": name, "cover": cover})
+        return out
+    return {"styles": cards(STYLES), "periods": cards(PERIODS), "subjects": cards(SUBJECTS), "sources": [AIC, NGA, CMA]}
+
+
+def cached_json(method: str, url: str, payload: dict) -> dict:
+    """Réponse JSON d'un musée, redemandée seulement si elle n'est ni en mémoire ni récente sur le disque."""
+    key = hashlib.sha256(json.dumps([method, url, payload], sort_keys=True).encode()).hexdigest()[:32]
+    if key in _api:
+        return _api[key]
+    f = CACHE / "api" / f"{key}.json"
+    try:
+        if time.time() - f.stat().st_mtime < API_TTL:
+            _api[key] = json.loads(f.read_text(encoding="utf-8"))
+            return _api[key]
+    except (OSError, ValueError):
+        pass
+    r = (requests.post(url, json=payload, headers=HEADERS, timeout=30) if method == "POST"
+         else requests.get(url, params=payload, headers=HEADERS, timeout=30))
+    r.raise_for_status()
+    _api[key] = r.json()
+    try:  # le cache est un confort : une erreur d'écriture ne doit pas faire échouer la recherche
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_suffix(f".{os.getpid()}.tmp")
+        tmp.write_text(json.dumps(_api[key]), encoding="utf-8")
+        tmp.replace(f)
+    except OSError:
+        pass
+    return _api[key]
+
+
+def any_of(clauses: list[dict]) -> dict:
+    return clauses[0] if len(clauses) == 1 else {"bool": {"should": clauses, "minimum_should_match": 1}}
+
+
+def aic_search(q, styles, periods, subjects, page) -> tuple[list[dict], bool]:
+    """Chicago sait faire le « OU » : une seule requête, quel que soit le nombre de choix."""
+    must = [{"term": {"is_public_domain": True}}, {"term": {"artwork_type_title.keyword": "Painting"}}]
+    if q:
+        must.append({"multi_match": {"query": q, "operator": "and", "fields":
+                                     ["title^2", "artist_title^2", "subject_titles", "style_titles", "classification_titles"]}})
+    if styles:
+        must.append(any_of([{"match_phrase": {"style_titles": STYLES[s][0]}} for s in styles]))
+    if subjects:
+        must.append(any_of([{"match_phrase": {"subject_titles": SUBJECTS[s][0]}} for s in subjects]))
+    if periods:
+        must.append(any_of([{"range": {"date_start": {"gte": PERIODS[p][0], "lte": PERIODS[p][1]}}} for p in periods]))
+    body = {"query": {"bool": {"must": must}}, "limit": PAGE, "page": page,
+            "fields": ["id", "title", "image_id", "artist_title", "date_display", "style_title", "thumbnail"]}
+    data = cached_json("POST", AIC_API, body)
+    out = []
+    for w in data["data"]:
+        t, i = w.get("thumbnail") or {}, w.get("image_id")
+        if i and fits(t.get("width"), t.get("height")):
+            out.append(work(f"aic-{i}", w.get("title"), w.get("artist_title"), w.get("date_display"), AIC,
+                            [STYLE_NAMES.get(w.get("style_title"))], aic_images(i, t["width"])))
+    return out, page < data["pagination"]["total_pages"]
+
+
+def cma_search(q, styles, periods, subjects, page) -> tuple[list[dict], bool]:
+    """Cleveland cherche des mots dans la notice, sans « OU » : une requête par combinaison style × sujet,
+    chacune gardée en cache (ajouter un choix ne redemande que la nouvelle combinaison). Les époques
+    passent par une seule plage de dates, affinée ici."""
+    combos = list(itertools.product(styles or [""], subjects or [""]))[:MAX_CMA_REQUESTS]
+    lists, more = [], False
+    for style, subject in combos:
+        params = {"cc0": 1, "has_image": 1, "type": "Painting", "limit": PAGE, "skip": (page - 1) * PAGE,
+                  "fields": "id,title,creators,creation_date,creation_date_earliest,images"}
+        words = [q] if q else []
+        if style:
+            extra = dict(STYLES[style][1])
+            words += [extra.pop("q")] if "q" in extra else []
+            params.update(extra)
+        if subject:
+            words.append(SUBJECTS[subject][1])
+        if words:
+            params["q"] = " ".join(words)
+        if periods:
+            params["created_after"] = min(PERIODS[p][0] for p in periods)
+            params["created_before"] = max(PERIODS[p][1] for p in periods)
+        data = cached_json("GET", CMA_API, params)
+        more = more or params["skip"] + PAGE < data["info"]["total"]
+        out = []
+        for w in data["data"]:
+            im, year = w.get("images") or {}, w.get("creation_date_earliest")
+            web, full = im.get("web") or {}, im.get("print") or {}
+            if periods and not any(PERIODS[p][0] <= (year if year is not None else 99999) <= PERIODS[p][1] for p in periods):
+                continue
+            if web.get("url") and full.get("url") and fits(full.get("width"), full.get("height")):
+                artist = ((w.get("creators") or [{}])[0].get("description") or "").split(" (")[0]
+                out.append(work(f"cma-{w['id']}", w.get("title"), artist, w.get("creation_date"), CMA, [],
+                                {"small": web["url"], "big": web["url"], "full": full["url"]}))
+        lists.append(out)
+    return interleave(lists), more
+
+
+def nga_images(uuid: str, width: int = 3840) -> dict:
+    return {"small": NGA_IIIF.format(uuid, 400), "big": NGA_IIIF.format(uuid, 1200), "full": NGA_IIIF.format(uuid, min(3840, width))}
+
+
+def nga_works() -> list[dict]:
+    """L'index embarqué, lu une fois. Absent ou illisible : Washington ne propose simplement rien."""
+    global _nga
+    if _nga is None:
+        try:
+            data = json.loads(NGA_INDEX.read_text(encoding="utf-8"))
+            _nga = [dict(zip(data["fields"], w)) for w in data["works"]]
+        except (OSError, ValueError, KeyError):
+            _nga = []
+        for w in _nga:
+            w["text"] = " ".join([w["title"], w["artist"], w["style"], *w["terms"]]).lower()
+            w["keys"] = " | ".join(w["terms"]).lower()
+    return _nga
+
+
+def nga_search(q, styles, periods, subjects, page) -> tuple[list[dict], bool]:
+    """Washington : aucun appel réseau, tout se filtre dans l'index."""
+    wanted = {STYLES[s][2] for s in styles}
+    found = [w for w in nga_works()
+             if all(word in w["text"] for word in q.split())
+             and (not styles or w["style"] in wanted)
+             and (not subjects or any(k in w["keys"] for s in subjects for k in SUBJECTS[s][2]))
+             and (not periods or any(PERIODS[p][0] <= (w["year"] if w["year"] is not None else 99999) <= PERIODS[p][1] for p in periods))]
+    part = found[(page - 1) * NGA_PAGE:page * NGA_PAGE]
+    return [work(f"nga-{w['uuid']}", w["title"], w["artist"], w["date"], NGA, [STYLE_NAMES.get(w["style"])],
+                 nga_images(w["uuid"], w["width"])) for w in part], page * NGA_PAGE < len(found)
+
+
+def interleave(lists: list[list[dict]]) -> list[dict]:
+    """Un tableau de chaque liste à tour de rôle, sans doublon."""
+    seen, out = set(), []
+    for row in itertools.zip_longest(*lists):
+        for w in row:
+            if w and w["id"] not in seen:
+                seen.add(w["id"])
+                out.append(w)
+    return out
+
+
+def chosen(values, allowed) -> list[str]:
+    values = [values] if isinstance(values, str) else list(values or [])
+    return [v for v in allowed if v in values]  # ordre stable : la même sélection donne la même clé de cache
+
+
+def search(q="", style=(), period=(), subject=(), source=(), page=1) -> dict:
+    """Peintures du domaine public, en paysage et assez grandes, des musées branchés. Les résultats des
+    musées sont entrelacés. Un musée en panne n'empêche pas l'autre de répondre."""
+    q, page = " ".join(str(q or "").split())[:80].lower(), max(1, int(page))
+    styles, periods, subjects = chosen(style, STYLES), chosen(period, PERIODS), chosen(subject, SUBJECTS)
+    sources = chosen(source, (AIC, NGA, CMA)) or [AIC, NGA, CMA]
+    key = (q, *map(tuple, (styles, periods, subjects, sources)), page)
+    if key in _found:
+        return _found[key]
+    engines = [e for name, e in ((AIC, aic_search), (NGA, nga_search), (CMA, cma_search)) if name in sources]
+
+    def run(engine):
+        try:
+            return engine(q, styles, periods, subjects, page)
+        except (requests.RequestException, ValueError, KeyError) as e:
+            return e
+    with ThreadPoolExecutor(len(engines)) as pool:
+        results = list(pool.map(run, engines))
+    good = [r for r in results if not isinstance(r, Exception)]
+    bad = [r for r in results if isinstance(r, Exception)]
+    if bad and not any(r[0] for r in good):  # rien à montrer et au moins un musée en panne : on le dit
+        raise cli.Fail(cli.EXIT_UNREACHABLE, f"Les musées ne répondent pas ({type(bad[0]).__name__}). "
+                                             "Vérifie ta connexion internet et réessaie.")
+    result = {"works": interleave([r[0] for r in good]), "more": any(r[1] for r in good)}
+    if len(good) == len(results):  # une réponse partielle n'est pas mémorisée : on réessaiera le musée en panne
+        _found[key] = result
+    return result
+
+
+def fetch(wid: str, size: str) -> bytes:
+    if wid not in _images:
+        raise cli.Fail(cli.EXIT_CONFIG, "Tableau inconnu.")
+    r = requests.get(_images[wid][size], headers=HEADERS, timeout=90)
+    r.raise_for_status()
+    return r.content
+
+
+def preview(wid: str, big: bool = False) -> str:
+    """Aperçu d'un tableau. Il passe par Python parce que Chicago refuse les requêtes d'images sans l'en-tête
+    AIC-User-Agent. Les vignettes (30 Ko environ) sont gardées dans le cache ; la grande image ne l'est pas."""
+    if big:
+        return "data:image/jpeg;base64," + base64.b64encode(fetch(wid, "big")).decode()
+    if wid not in _images:
+        raise cli.Fail(cli.EXIT_CONFIG, "Tableau inconnu.")
+    f = CACHE / "thumbs" / f"{hashlib.sha256(wid.encode()).hexdigest()[:32]}.jpg"
+    try:
+        data = f.read_bytes()
+    except OSError:
+        with Image.open(io.BytesIO(fetch(wid, "small"))) as im:  # Cleveland ne sert pas plus petit que 900 px
+            im = im.convert("RGB")
+            im.thumbnail((480, 480))
+            buf = io.BytesIO()
+            im.save(buf, "JPEG", quality=80)
+            data = buf.getvalue()
+        try:
+            f.parent.mkdir(parents=True, exist_ok=True)
+            tmp = f.with_suffix(f".{os.getpid()}.{time.monotonic_ns()}.tmp")
+            tmp.write_bytes(data)
+            tmp.replace(f)
+        except OSError:
+            pass
+    return "data:image/jpeg;base64," + base64.b64encode(data).decode()
+
+
+def trim_cache() -> None:
+    """Borne le cache : réponses trop vieilles supprimées, et pas plus de MAX_THUMBS vignettes (les plus anciennes partent)."""
+    try:
+        for f in (CACHE / "api").glob("*.json"):
+            if time.time() - f.stat().st_mtime > API_TTL:
+                f.unlink()
+        thumbs = sorted((CACHE / "thumbs").glob("*.jpg"), key=lambda f: f.stat().st_mtime)
+        for f in thumbs[:max(0, len(thumbs) - MAX_THUMBS)]:
+            f.unlink()
+    except OSError:
+        pass
+
+
+def import_work(wid: str, text: str) -> str:
+    """Télécharge un tableau en grand et l'ajoute à la bibliothèque comme une photo. Renvoie son SHA."""
+    data = fetch(wid, "full")
+    with tempfile.TemporaryDirectory() as d:
+        tmp = Path(d) / "tableau.jpg"
+        tmp.write_bytes(data)
+        sha = P.import_photo(str(tmp))
+    P.set_caption(sha, str(text)[:300])
+    return sha
