@@ -71,9 +71,10 @@ class MuseumTest(unittest.TestCase):
             self.assertEqual(museum.api_key("demo"), "abcdefgh1234")
             self.assertEqual(museum.KEYS.stat().st_mode & 0o777, 0o600)
             self.assertNotIn("abcdefgh1234", str(museum.services()))
-            self.assertTrue(museum.services()[0]["set"])
+            demo = lambda: next(x for x in museum.services() if x["id"] == "demo")
+            self.assertTrue(demo()["set"])
             museum.set_key("demo", "")
-            self.assertFalse(museum.services()[0]["set"])
+            self.assertFalse(demo()["set"])
         finally:
             del museum.SERVICES["demo"]
 
@@ -83,6 +84,50 @@ class MuseumTest(unittest.TestCase):
             for url in museum.aic_images("x", width).values():
                 self.assertIn(url.split("/full/")[1].split(",")[0], allowed)
         self.assertIn("/1686,/", museum.aic_images("x", 5000)["full"])
+
+    def test_europeana_needs_the_users_key_and_keeps_it_out_of_the_cache(self):
+        calls, real = [], museum.requests
+        item = {"id": "/1/A", "title": ["Gezicht op Delft"], "dcTitleLangAware": {"nl": ["Gezicht op Delft"], "en": ["View of Delft"]},
+                "dcCreatorLangAware": {"def": ["http://viaf.org/1", "Johannes\u00a0Vermeer"]}, "year": ["1660"], "dataProvider": ["Mauritshuis"],
+                "edmIsShownBy": ["https://images.example.org/delft.jpg"], "edmPreview": ["https://api.europeana.eu/thumbnail/v2/url.json?uri=x&type=IMAGE"]}
+        unsafe = {**item, "id": "/1/B", "edmIsShownBy": ["http://images.example.org/b.jpg"]}  # pas en https : écarté
+        class Fake:
+            RequestException = real.RequestException
+            @staticmethod
+            def get(url, params, headers, **kw):
+                calls.append((params, headers))
+                return type("R", (), {"raise_for_status": lambda self: None,
+                                      "json": lambda self: {"success": True, "totalResults": 2, "items": [item, unsafe]}})()
+        museum.requests = Fake
+        try:
+            self.assertNotIn(museum.EUR, museum.sources())
+            self.assertEqual(museum.eur_search("", [], [], [], 1), ([], False))  # sans clé : aucun appel
+            museum.set_key("europeana", "clé-secrète-123".encode("ascii", "ignore").decode())
+            self.assertIn(museum.EUR, museum.facets()["sources"])
+            works, more = museum.eur_search("vermeer", [], ["XVIIe siècle"], ["Hiver"], 1)
+            params, headers = calls[0]
+            self.assertEqual(headers["X-Api-Key"], museum.api_key("europeana"))
+            self.assertIn('"vermeer"', params["query"])
+            self.assertIn("winterlandschap", params["query"])
+            self.assertIn("YEAR:([1600 TO 1699])", params["qf"])
+            self.assertTrue(any("publicdomain" in f for f in params["qf"]))
+            self.assertEqual([(w["title"], w["artist"], w["source"]) for w in works], [("View of Delft", "Johannes Vermeer", museum.EUR)])
+            self.assertIn("Mauritshuis (via Europeana)", works[0]["caption"])
+            self.assertEqual(museum.eur_search("", ["Baroque"], [], [], 1), ([], False))  # pas de style chez Europeana
+            secret = museum.api_key("europeana")
+            for f in (museum.CACHE / "api").glob("*.json"):
+                self.assertNotIn(secret, f.read_text(encoding="utf-8") + f.name)
+        finally:
+            museum.requests = real
+            museum.set_key("europeana", "")
+
+    def test_partner_images_are_never_fetched_from_private_addresses(self):
+        for url in ("http://example.org/a.jpg", "https://127.0.0.1/a.jpg", "https://192.168.1.1/a.jpg", "https://10.0.0.5/a.jpg",
+                    "https://localhost/a.jpg", "https://[::1]/a.jpg", "https://169.254.169.254/latest", "file:///etc/passwd", "https:///x"):
+            self.assertFalse(museum.public_host(url), url)
+            museum._images["eur-x"] = {"full": url}
+            with self.assertRaises(cli.Fail, msg=url):
+                museum.fetch("eur-x", "full")
 
     def test_washington_is_searched_in_the_embedded_index(self):
         works, more = museum.nga_search("", ["Impressionnisme"], ["XIXe siècle"], ["Paysages"], 1)

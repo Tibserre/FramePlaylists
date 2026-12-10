@@ -16,10 +16,13 @@ import hashlib
 import io
 import itertools
 import json
+import ipaddress
 import os
 import re
+import socket
 import tempfile
 import time
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -34,7 +37,7 @@ MIN_W = 1600                     # en dessous, trop flou sur une TV 4K
 MIN_RATIO, MAX_RATIO = 1.2, 2.4  # format paysage (TV 16:9), sans les rouleaux panoramiques
 PAGE = 100                       # tableaux demandés à chaque musée par page, avant le tri par format
 
-AIC, CMA, NGA = "Art Institute of Chicago", "Cleveland Museum of Art", "National Gallery of Art"
+AIC, CMA, NGA, EUR = "Art Institute of Chicago", "Cleveland Museum of Art", "National Gallery of Art", "Europeana"
 AIC_API = "https://api.artic.edu/api/v1/artworks/search"
 AIC_IIIF = "https://www.artic.edu/iiif/2/{}/full/{},/0/default.jpg"
 # Chicago n'autorise que certaines largeurs (api.artic.edu/docs) : 843 conseillée, 1686 au plus pour le domaine public.
@@ -43,7 +46,23 @@ CMA_API = "https://openaccess-api.clevelandart.org/api/artworks/"
 NGA_IIIF = "https://api.nga.gov/iiif/{}/full/{},/0/default.jpg"
 NGA_INDEX = Path(__file__).parent / "data" / "nga.json"  # construit par macos/nga_index.py
 NGA_PAGE = 50
-IMAGE_HOSTS = ("https://www.artic.edu/", "https://api.nga.gov/", "https://openaccess-cdn.clevelandart.org/")
+IMAGE_HOSTS = ("https://www.artic.edu/", "https://api.nga.gov/", "https://openaccess-cdn.clevelandart.org/",
+               "https://api.europeana.eu/thumbnail/")
+EUR_API = "https://api.europeana.eu/record/v2/search.json"
+# Europeana n'a pas de champ « tableau » commun : on cherche le mot dans le type déclaré par chaque musée.
+EUR_PAINTING = "proxy_dc_type:(painting OR paintings OR schilderij OR schilderijen OR peinture OR Gemälde OR maleri OR målning OR pintura OR dipinto OR maalaus)"
+# Domaine public ou CC0 uniquement, grande image (4 Mpx et plus), format paysage.
+EUR_FILTERS = ["TYPE:IMAGE", "IMAGE_SIZE:extra_large", "IMAGE_ASPECTRATIO:landscape",
+               'RIGHTS:("http://creativecommons.org/publicdomain/mark/1.0/" OR "http://creativecommons.org/publicdomain/zero/1.0/")']
+# Sujets : pas de vocabulaire commun non plus, donc le mot dans les langues des musées présents (surtout néerlandais).
+EUR_SUBJECTS = {
+    "Paysages": ("landscape", "landschap", "landskap", "krajina"), "Mer et bateaux": ("sea", "zee", "schepen", "ships", "zeegezicht"),
+    "Rivières": ("river", "rivier"), "Montagnes": ("mountain", "berg", "bergen"), "Arbres et forêts": ("forest", "bos", "bomen", "woud"),
+    "Ciels": ("clouds", "wolken", "zonsondergang"), "Fleurs": ("flowers", "bloemen"), "Natures mortes": ("stilleven", '"still life"'),
+    "Animaux": ("animals", "dieren", "vee", "paarden"), "Villes et bâtiments": ("stadsgezicht", "city", "stad", "gracht"),
+    "Scènes de vie": ("interieur", "genre", "boeren"), "Hiver": ("winter", "winterlandschap", "sneeuw", "ijs"),
+}
+MAX_DOWNLOAD = 80 * 1024 * 1024
 
 # Filtres : nom affiché -> (valeur du champ à Chicago, paramètres de recherche à Cleveland, style à Washington).
 # Cleveland n'a pas de champ « style » ni « sujet » : on y cherche le mot dans toute la notice.
@@ -152,10 +171,15 @@ def aic_images(image_id: str, width: int = AIC_MAX_W) -> dict:
             "full": AIC_IIIF.format(image_id, AIC_MAX_W if width >= AIC_MAX_W else 1200)}
 
 
-def work(wid, title, artist, date, source, tags, images) -> dict:
+def work(wid, title, artist, date, source, tags, images, credit=None) -> dict:
     _images[wid] = images
     return {"id": wid, "title": title or "Sans titre", "artist": artist or "", "date": date or "", "source": source,
-            "tags": [t for t in tags if t], "caption": caption(title, artist, date, source)}
+            "tags": [t for t in tags if t], "caption": caption(title, artist, date, credit or source)}
+
+
+def sources() -> list[str]:
+    """Les musées interrogés ; Europeana seulement si l'utilisateur a enregistré sa clé."""
+    return [AIC, NGA, CMA] + ([EUR] if api_key("europeana") else [])
 
 
 def facets() -> dict:
@@ -168,10 +192,10 @@ def facets() -> dict:
                 _images.setdefault(cover, (aic_images if cover.startswith("aic-") else nga_images)(cover[4:]))
             out.append({"name": name, "cover": cover})
         return out
-    return {"styles": cards(STYLES), "periods": cards(PERIODS), "subjects": cards(SUBJECTS), "sources": [AIC, NGA, CMA]}
+    return {"styles": cards(STYLES), "periods": cards(PERIODS), "subjects": cards(SUBJECTS), "sources": sources()}
 
 
-def cached_json(method: str, url: str, payload: dict) -> dict:
+def cached_json(method: str, url: str, payload: dict, headers: dict | None = None) -> dict:
     """Réponse JSON d'un musée, redemandée seulement si elle n'est ni en mémoire ni récente sur le disque."""
     key = hashlib.sha256(json.dumps([method, url, payload], sort_keys=True).encode()).hexdigest()[:32]
     if key in _api:
@@ -183,8 +207,9 @@ def cached_json(method: str, url: str, payload: dict) -> dict:
             return _api[key]
     except (OSError, ValueError):
         pass
+    # `headers` porte une clé d'API éventuelle : elle n'entre ni dans le nom du fichier de cache ni dans son contenu
     r = (requests.post(url, json=payload, headers=HEADERS, timeout=30) if method == "POST"
-         else requests.get(url, params=payload, headers=HEADERS, timeout=30))
+         else requests.get(url, params=payload, headers={**HEADERS, **(headers or {})}, timeout=30))
     r.raise_for_status()
     _api[key] = r.json()
     try:  # le cache est un confort : une erreur d'écriture ne doit pas faire échouer la recherche
@@ -266,7 +291,10 @@ def cma_search(q, styles, periods, subjects, page) -> tuple[list[dict], bool]:
 
 KEYS = cli.STATE_DIR / "api_keys.json"  # à côté du jeton de la TV, lisible par l'utilisateur seul
 # Services qui demandent une clé personnelle : identifiant -> {"name", "url" (où obtenir la clé), "note"}.
-SERVICES: dict[str, dict] = {}
+SERVICES: dict[str, dict] = {
+    "europeana": {"name": "Europeana", "url": "https://www.europeana.eu/account/api-keys",
+                  "note": "Collections de musées européens. Clé personnelle gratuite, réservée à ton usage : ne la partage pas."},
+}
 
 
 def load_keys() -> dict:
@@ -333,6 +361,43 @@ def nga_search(q, styles, periods, subjects, page) -> tuple[list[dict], bool]:
                  nga_images(w["uuid"], w["width"])) for w in part], page * NGA_PAGE < len(found)
 
 
+def first_text(aware: dict | None, plain: list | None = None) -> str:
+    """Europeana donne les textes par langue : le français, sinon l'anglais, sinon ce qu'il y a. Les URI sont ignorées."""
+    aware = aware or {}
+    values = [v for lang in ("fr", "en", "def", *aware) for v in aware.get(lang, [])] + list(plain or [])
+    return next((" ".join(v.split()) for v in values if isinstance(v, str) and v.strip() and not v.startswith("http")), "")
+
+
+def eur_search(q, styles, periods, subjects, page) -> tuple[list[dict], bool]:
+    """Europeana (avec la clé de l'utilisateur) : surtout Rijksmuseum, Mauritshuis, Galerie nationale slovaque.
+    Pas de champ « style » : dès qu'un style est choisi, Europeana ne propose rien plutôt que du hors-sujet."""
+    key = api_key("europeana")
+    if not key or styles:
+        return [], False
+    query = [EUR_PAINTING] + [f'"{w}"' for w in re.findall(r"[\w'-]+", q)]
+    if subjects:
+        query.append("(" + " OR ".join(term for s in subjects for term in EUR_SUBJECTS[s]) + ")")
+    qf = list(EUR_FILTERS)
+    if periods:
+        qf.append("YEAR:(" + " OR ".join(f"[{max(PERIODS[p][0], 0)} TO {PERIODS[p][1]}]" for p in periods) + ")")
+    data = cached_json("GET", EUR_API, {"query": " AND ".join(query), "qf": qf, "media": "true", "thumbnail": "true", "profile": "rich",
+                                       "rows": PAGE, "start": (page - 1) * PAGE + 1}, {"X-Api-Key": key})
+    if not data.get("success"):
+        raise ValueError(data.get("error") or "réponse Europeana invalide")
+    out = []
+    for it in data.get("items", []):
+        full, thumb = (it.get("edmIsShownBy") or [""])[0], (it.get("edmPreview") or [""])[0]
+        if not full.startswith("https://") or not thumb.startswith(IMAGE_HOSTS):
+            continue
+        museum_name = (it.get("dataProvider") or [""])[0]
+        artist = first_text(it.get("dcCreatorLangAware")) or first_text({"def": [a.get("def", "") for a in it.get("edmAgentLabel") or []]})
+        out.append(work(f"eur-{it['id']}", first_text(it.get("dcTitleLangAware"), it.get("title")), artist, (it.get("year") or [""])[0], EUR,
+                        [museum_name], {"small": thumb + "&size=w400", "big": full, "full": full},
+                        credit=f"{museum_name} (via Europeana)" if museum_name else EUR))
+    seen = (page - 1) * PAGE + len(data.get("items", []))
+    return out, seen < min(data.get("totalResults", 0), 1000)  # Europeana ne pagine que les 1000 premiers résultats
+
+
 def interleave(lists: list[list[dict]]) -> list[dict]:
     """Un tableau de chaque liste à tour de rôle, sans doublon."""
     seen, out = set(), []
@@ -354,11 +419,11 @@ def search(q="", style=(), period=(), subject=(), source=(), page=1) -> dict:
     musées sont entrelacés. Un musée en panne n'empêche pas l'autre de répondre."""
     q, page = " ".join(str(q or "").split())[:80].lower(), max(1, int(page))
     styles, periods, subjects = chosen(style, STYLES), chosen(period, PERIODS), chosen(subject, SUBJECTS)
-    sources = chosen(source, (AIC, NGA, CMA)) or [AIC, NGA, CMA]
-    key = (q, *map(tuple, (styles, periods, subjects, sources)), page)
+    sources_ = chosen(source, sources()) or sources()
+    key = (q, *map(tuple, (styles, periods, subjects, sources_)), page)
     if key in _found:
         return _found[key]
-    engines = [e for name, e in ((AIC, aic_search), (NGA, nga_search), (CMA, cma_search)) if name in sources]
+    engines = [e for name, e in ((AIC, aic_search), (NGA, nga_search), (CMA, cma_search), (EUR, eur_search)) if name in sources_]
 
     def run(engine):
         try:
@@ -378,11 +443,46 @@ def search(q="", style=(), period=(), subject=(), source=(), page=1) -> dict:
     return result
 
 
+def public_host(url: str) -> bool:
+    """Vrai si l'adresse est en https et que son nom ne désigne aucune machine privée ou locale."""
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname:
+        return False
+    try:
+        infos = socket.getaddrinfo(parts.hostname, 443, proto=socket.IPPROTO_TCP)
+    except OSError:
+        return False
+    return bool(infos) and all(ipaddress.ip_address(i[4][0]).is_global for i in infos)
+
+
+def fetch_public(url: str) -> bytes:
+    """Image hébergée par un musée partenaire d'Europeana, donc sur un hôte qu'on ne connaît pas d'avance.
+    Garde-fous : https seulement, jamais vers une adresse privée (y compris après redirection, suivie à la main,
+    trois au plus), et taille bornée.
+    shortcut: le nom est résolu ici puis de nouveau par requests ; un DNS malveillant pourrait répondre différemment
+    entre les deux. À durcir (connexion à l'adresse vérifiée) si une source moins fiable qu'Europeana est ajoutée."""
+    for _ in range(4):
+        if not public_host(url):
+            raise cli.Fail(cli.EXIT_CONFIG, "Adresse d'image refusée.")
+        with requests.get(url, headers={"User-Agent": HEADERS["User-Agent"]}, timeout=90, allow_redirects=False, stream=True) as r:
+            if r.status_code in (301, 302, 303, 307, 308) and r.headers.get("Location"):
+                url = urllib.parse.urljoin(url, r.headers["Location"])
+                continue
+            r.raise_for_status()
+            data = r.raw.read(MAX_DOWNLOAD + 1, decode_content=True)
+            if r.status_code != 200 or len(data) > MAX_DOWNLOAD:
+                raise cli.Fail(cli.EXIT_UNREACHABLE, "Le musée n'a pas renvoyé une image utilisable.")
+            return data
+    raise cli.Fail(cli.EXIT_UNREACHABLE, "Trop de redirections.")
+
+
 def fetch(wid: str, size: str) -> bytes:
     if wid not in _images:
         raise cli.Fail(cli.EXIT_CONFIG, "Tableau inconnu.")
     url = _images[wid][size]
-    # Cleveland fournit l'adresse de ses images dans sa réponse : on ne télécharge que chez les musées, sans redirection.
+    if wid.startswith("eur-") and size != "small":
+        return fetch_public(url)
+    # Les musées fournissent l'adresse de leurs images dans leur réponse : on ne télécharge que chez eux, sans redirection.
     if not url.startswith(IMAGE_HOSTS):
         raise cli.Fail(cli.EXIT_CONFIG, "Adresse d'image inattendue.")
     r = requests.get(url, headers=HEADERS, timeout=90, allow_redirects=False)
@@ -396,7 +496,15 @@ def preview(wid: str, big: bool = False) -> str:
     """Aperçu d'un tableau. Il passe par Python parce que Chicago refuse les requêtes d'images sans l'en-tête
     AIC-User-Agent. Les vignettes (30 Ko environ) sont gardées dans le cache ; la grande image ne l'est pas."""
     if big:
-        return "data:image/jpeg;base64," + base64.b64encode(fetch(wid, "big")).decode()
+        data = fetch(wid, "big")
+        if wid.startswith("eur-"):  # pas de taille intermédiaire chez Europeana : on réduit l'original pour l'aperçu
+            with Image.open(io.BytesIO(data)) as im:
+                im = im.convert("RGB")
+                im.thumbnail((1600, 1600))
+                buf = io.BytesIO()
+                im.save(buf, "JPEG", quality=85)
+                data = buf.getvalue()
+        return "data:image/jpeg;base64," + base64.b64encode(data).decode()
     if wid not in _images:
         raise cli.Fail(cli.EXIT_CONFIG, "Tableau inconnu.")
     f = CACHE / "thumbs" / f"{hashlib.sha256(wid.encode()).hexdigest()[:32]}.jpg"
