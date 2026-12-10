@@ -41,6 +41,7 @@ CMA_API = "https://openaccess-api.clevelandart.org/api/artworks/"
 NGA_IIIF = "https://api.nga.gov/iiif/{}/full/{},/0/default.jpg"
 NGA_INDEX = Path(__file__).parent / "data" / "nga.json"  # construit par macos/nga_index.py
 NGA_PAGE = 50
+IMAGE_HOSTS = ("https://www.artic.edu/", "https://api.nga.gov/", "https://openaccess-cdn.clevelandart.org/")
 
 # Filtres : nom affiché -> (valeur du champ à Chicago, paramètres de recherche à Cleveland, style à Washington).
 # Cleveland n'a pas de champ « style » ni « sujet » : on y cherche le mot dans toute la notice.
@@ -338,8 +339,14 @@ def search(q="", style=(), period=(), subject=(), source=(), page=1) -> dict:
 def fetch(wid: str, size: str) -> bytes:
     if wid not in _images:
         raise cli.Fail(cli.EXIT_CONFIG, "Tableau inconnu.")
-    r = requests.get(_images[wid][size], headers=HEADERS, timeout=90)
+    url = _images[wid][size]
+    # Cleveland fournit l'adresse de ses images dans sa réponse : on ne télécharge que chez les musées, sans redirection.
+    if not url.startswith(IMAGE_HOSTS):
+        raise cli.Fail(cli.EXIT_CONFIG, "Adresse d'image inattendue.")
+    r = requests.get(url, headers=HEADERS, timeout=90, allow_redirects=False)
     r.raise_for_status()
+    if r.status_code != 200:
+        raise cli.Fail(cli.EXIT_UNREACHABLE, "Le musée n'a pas renvoyé l'image.")
     return r.content
 
 

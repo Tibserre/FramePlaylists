@@ -52,6 +52,12 @@ class MuseumTest(unittest.TestCase):
         finally:
             museum.aic_search, museum.cma_search, museum.nga_search = real
 
+    def test_images_are_only_fetched_from_museum_hosts(self):
+        for url in ("http://openaccess-cdn.clevelandart.org/a.jpg", "https://api.nga.gov.evil.example/a.jpg", "file:///etc/passwd", "http://127.0.0.1/"):
+            museum._images["x"] = {"small": url}
+            with self.assertRaises(cli.Fail):
+                museum.fetch("x", "small")
+
     def test_washington_is_searched_in_the_embedded_index(self):
         works, more = museum.nga_search("", ["Impressionnisme"], ["XIXe siècle"], ["Paysages"], 1)
         self.assertTrue(works and all(w["source"] == museum.NGA and "Impressionnisme" in w["tags"] for w in works))
