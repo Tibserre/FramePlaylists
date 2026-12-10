@@ -8,6 +8,8 @@ KEY=${SPARKLE_KEY:-$HOME/.config/frame-art/sparkle_private_key}
 [[ -f $KEY ]] || { echo "Clé privée Sparkle absente : $KEY"; exit 1; }
 [[ -z $(git status --porcelain) ]] || { echo "Dépôt non propre : commite avant de publier."; exit 1; }
 
+(cd .. && uv run python -m unittest discover -s tests) || { echo "Tests en échec : rien n'est publié."; exit 1; }
+
 # Index des tableaux de Washington : reconstruit et commité seulement si les données du musée ont changé.
 uv run --project .. python nga_index.py
 if [[ -n $(git status --porcelain ../src/frame_art/data/nga.json) ]]; then

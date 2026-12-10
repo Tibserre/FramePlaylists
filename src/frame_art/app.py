@@ -140,10 +140,22 @@ class Api:
             self.progress = {}
 
     @safe
-    def pair(self):
+    def tv_frames(self):
+        return P.tv_frames()
+
+    @safe
+    def tv_use(self, host):
+        return P.tv_use(host)
+
+    @safe
+    def tv_forget(self):
+        return P.tv_forget()
+
+    @safe
+    def pair(self, host=None):
         self.progress = {"step": "find"}
         try:
-            return P.pair(progress=lambda **kw: setattr(self, "progress", kw))
+            return P.pair(progress=lambda **kw: setattr(self, "progress", kw), host=host)
         finally:
             self.progress = {}
 

@@ -5,7 +5,8 @@ from pathlib import Path
 
 from PIL import Image
 
-os.environ.setdefault("FRAME_PLAYLISTS_HOME", tempfile.mkdtemp())  # avant tout import de frame_art
+os.environ.setdefault("FRAME_PLAYLISTS_HOME", tempfile.mkdtemp())
+os.environ.setdefault("FRAME_ART_HOME", tempfile.mkdtemp())  # jeton et suivi de la TV : jamais les vrais  # avant tout import de frame_art
 from frame_art import playlists as P  # noqa: E402
 
 assert "Application Support" not in str(P.LIB), "les tests ne doivent jamais toucher la vraie bibliothèque"

@@ -7,6 +7,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import io
+import ipaddress
 import json
 import os
 import re
@@ -200,21 +201,64 @@ def tv_status() -> dict:
     paired = cli.TOKEN.exists()  # faux tant que la TV n'a jamais autorisé l'app
     try:
         host = cli.resolve_host(SimpleNamespace(host=None))
-        d = cli.check_reachable(host)["device"]
-        return {"online": True, "paired": paired, "host": host, "name": d.get("name", "").replace("&quot;", '"')}
+        return {"online": True, "paired": paired, "host": host, "name": cli.tv_name(cli.check_reachable(host))}
     except cli.Fail as e:
-        return {"online": False, "paired": paired, "error": str(e)}
+        return {"online": False, "paired": paired, "error": str(e), "choose": e.code == cli.EXIT_CONFIG}
 
 
-def pair(progress=lambda **kw: None) -> dict:
+def tv_frames() -> dict:
+    """Les The Frame présentes sur le réseau, pour en choisir une ; `paired` marque celle déjà connectée."""
+    mine = cli.load_manifest().get("tv_id") if cli.TOKEN.exists() else None
+    return {"paired": bool(mine), "frames": [{**f, "paired": f["id"] == mine} for f in cli.frames()]}
+
+
+def local_address(host: str) -> str:
+    """Une adresse saisie à la main doit être une adresse IP du réseau local : l'app ne parle à rien d'autre."""
+    try:
+        ip = ipaddress.ip_address(str(host).strip())
+    except ValueError:
+        raise cli.Fail(cli.EXIT_CONFIG, "Adresse invalide : attends quelque chose comme 192.168.1.20.")
+    if not ip.is_private or ip.is_loopback or ip.is_unspecified:
+        raise cli.Fail(cli.EXIT_CONFIG, "Cette adresse n'est pas sur ton réseau local.")
+    return str(ip)
+
+
+def tv_use(host: str) -> dict:
+    """Adresse saisie à la main, quand la découverte ne trouve pas la TV (réseau qui filtre le multicast)."""
+    host = local_address(host)
+    info = cli.check_reachable(host)
+    if info["device"].get("FrameTVSupport") != "true":
+        raise cli.Fail(cli.EXIT_CONFIG, "Cet appareil n'est pas une The Frame.")
+    m = cli.load_manifest()
+    if cli.TOKEN.exists() and m.get("tv_id") and cli.tv_id(info) != m["tv_id"]:
+        raise cli.Fail(cli.EXIT_UNAUTHORIZED, "Cette télé n'est pas celle qui est connectée. Oublie d'abord la télé actuelle.")
+    m["last_host"] = host
+    cli.save_manifest(m)
+    return {"host": host, "name": cli.tv_name(info), "paired": cli.TOKEN.exists()}
+
+
+def tv_forget() -> dict:
+    """Oublie la TV connectée (autorisation et suivi de ses images) pour en connecter une autre.
+    Rien n'est supprimé sur la TV ni dans la bibliothèque."""
+    cli.TOKEN.unlink(missing_ok=True)
+    cli.save_manifest({"images": {}})
+    db = load()
+    db["active"] = None
+    save(db)
+    return {}
+
+
+def pair(progress=lambda **kw: None, host: str | None = None) -> dict:
     """Première connexion : trouve la TV, puis lui fait afficher la demande d'autorisation (30 s pour accepter)."""
     progress(step="find")
     try:
-        host = cli.resolve_host(SimpleNamespace(host=None))
-        name = cli.check_reachable(host)["device"].get("name", "").replace("&quot;", '"')
-    except cli.Fail:
+        host = local_address(host) if host else cli.resolve_host(SimpleNamespace(host=None))
+        name = cli.tv_name(cli.check_reachable(host))
+    except cli.Fail as e:
+        if e.code == cli.EXIT_CONFIG:  # plusieurs télés, ou adresse refusée : le message dit quoi faire
+            raise
         raise cli.Fail(cli.EXIT_UNREACHABLE, "Télé introuvable. Vérifie qu'elle est allumée (le mode Art suffit) "
-                       "et que le Mac est sur le même Wi-Fi qu'elle.")
+                       "et que cet appareil est sur le même réseau qu'elle.")
     progress(step="allow", name=name)
     try:
         cli.connect(host)

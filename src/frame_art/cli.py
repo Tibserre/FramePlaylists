@@ -112,24 +112,53 @@ def device_info(host: str, timeout: float = 4) -> dict:
         return json.load(r)
 
 
+def tv_id(info: dict) -> str:
+    return info["device"].get("duid") or info.get("id")
+
+
+def tv_name(info: dict) -> str:
+    return info["device"].get("name", "").replace("&quot;", '"')
+
+
+def frames() -> list[dict]:
+    """Toutes les The Frame qui répondent sur le réseau local."""
+    out = []
+    for ip in ssdp_discover() or mdns_discover():
+        try:
+            info = device_info(ip)
+        except Exception:
+            continue
+        if info["device"].get("FrameTVSupport") == "true":
+            out.append({"host": ip, "id": tv_id(info), "name": tv_name(info)})
+    return out
+
+
 def resolve_host(args) -> str:
+    """Adresse de la TV. Une fois appairée, la TV est reconnue par son identifiant, pas par son adresse :
+    si l'adresse a changé (ou a été reprise par un autre appareil), on la retrouve par une découverte."""
     if args.host:
         return args.host
     if os.environ.get("FRAME_HOST"):
         return os.environ["FRAME_HOST"]
-    cached = load_manifest().get("last_host")
+    m = load_manifest()
+    cached, paired = m.get("last_host"), m.get("tv_id")
     if cached:
         try:
-            device_info(cached, timeout=2)
-            return cached
+            if not paired or tv_id(device_info(cached, timeout=2)) == paired:
+                return cached
+            log(f"(l'adresse {cached} est maintenant celle d'un autre appareil, découverte…)")
         except Exception:
             log(f"(dernier hôte connu {cached} muet, découverte…)")
-    for ip in ssdp_discover() or mdns_discover():
-        try:
-            if device_info(ip)["device"].get("FrameTVSupport") == "true":
-                return ip
-        except Exception:
-            continue
+    found = frames()
+    mine = [f for f in found if f["id"] == paired] if paired else found
+    if len(mine) == 1:
+        return mine[0]["host"]
+    listing = ", ".join(f"{f['name']} ({f['host']})" for f in found)
+    if mine:
+        raise Fail(EXIT_CONFIG, f"Plusieurs The Frame trouvées : {listing}. Choisis-en une (--host IP).")
+    if found:
+        raise Fail(EXIT_UNREACHABLE, f"La TV appairée ne répond pas. Autre The Frame trouvée : {listing}. "
+                   "Allume la TV appairée, ou oublie-la pour en connecter une autre.")
     if cached:
         # constaté : en veille, la TV répond au ping et garde AirPlay (7000) mais ferme 8001/8002
         raise Fail(EXIT_UNREACHABLE, f"TV {cached} injoignable : en veille ou éteinte ? Allume-la "
@@ -197,12 +226,12 @@ def pair(host: str, timeout: float = 60) -> None:
 def check_identity(info: dict) -> None:
     """Le token n'est envoyé qu'à la TV appairée : son duid est mémorisé au premier contact."""
     m = load_manifest()
-    tv_id = info["device"].get("duid") or info.get("id")
-    if m.get("tv_id") and tv_id != m["tv_id"]:
-        raise Fail(EXIT_UNAUTHORIZED, f"L'appareil trouvé ({tv_id}) n'est pas la TV appairée ({m['tv_id']}) : "
+    found = tv_id(info)
+    if m.get("tv_id") and found != m["tv_id"]:
+        raise Fail(EXIT_UNAUTHORIZED, f"L'appareil trouvé ({found}) n'est pas la TV appairée ({m['tv_id']}) : "
                    f"token non envoyé. Si tu as changé de TV, supprime {STATE_DIR} puis `frame-art pair`.")
     if not m.get("tv_id"):
-        m["tv_id"] = tv_id
+        m["tv_id"] = found
         save_manifest(m)
 
 

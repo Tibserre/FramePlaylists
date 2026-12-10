@@ -166,6 +166,14 @@
   footer { border-top: 1px solid var(--line); padding: 12px 18px 12px 26px; display: flex; align-items: center; gap: 14px; }
   #tv { color: var(--muted); font-size: 13px; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 10px; border-radius: 999px; background: var(--soft);
         overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #tv { border: none; cursor: pointer; }
+  #tv:hover:not(:disabled) { background: var(--hover); }
+  #tvdlg-list { margin: 6px -10px 10px; }
+  #tvdlg-list .badge { font-size: 11px; font-weight: 600; color: var(--ok); }
+  #tvdlg-form label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  #tvdlg-form div { display: flex; gap: 8px; }
+  #tvdlg-host { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--soft); border-radius: 10px; padding: 8px 12px; -webkit-user-select: text; user-select: text; }
+  #tvdlg-forget { margin-right: auto; color: var(--danger); border-color: transparent; background: none; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; }
   .dot.on { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 22%, transparent); }
   .dot.off { background: var(--danger); }
@@ -278,7 +286,7 @@
   </div>
   <section id="scroll" aria-label="Photos de la playlist"><div id="grid"></div></section>
   <footer>
-    <span id="tv" role="status"><span class="dot"></span>Recherche de la TV…</span>
+    <button id="tv" type="button" aria-live="polite" aria-haspopup="dialog"><span class="dot"></span>Recherche de la TV…</button>
     <button id="pair" type="button" hidden>Connecter la télé</button>
     <span class="spacer"></span>
     <button id="push" class="primary" type="button" disabled>Envoyer sur la TV<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
@@ -313,6 +321,21 @@
 </dialog>
 
 <!-- explorer : un tableau en grand, à ajouter à une playlist -->
+<dialog id="tvdlg" aria-labelledby="tvdlg-title" tabindex="-1">
+  <h2 id="tvdlg-title">Ta télé</h2>
+  <p id="tvdlg-sub" role="status"></p>
+  <ul id="tvdlg-list" class="lists"></ul>
+  <form id="tvdlg-form">
+    <label for="tvdlg-host">Elle n'apparaît pas ? Saisis son adresse IP (visible sur la télé dans Paramètres > Connexion > Réseau > État du réseau).</label>
+    <div><input id="tvdlg-host" inputmode="decimal" placeholder="192.168.1.20" maxlength="15" spellcheck="false" autocomplete="off"><button type="submit">Utiliser</button></div>
+  </form>
+  <div class="actions">
+    <button type="button" id="tvdlg-forget" hidden>Oublier cette télé</button>
+    <button type="button" id="tvdlg-scan">Rechercher à nouveau</button>
+    <button type="button" id="tvdlg-close" class="primary">Fermer</button>
+  </div>
+</dialog>
+
 <dialog id="viewer" aria-labelledby="viewer-title" tabindex="-1">
   <div class="view">
     <div class="stage"><img id="viewer-img" alt=""></div>
@@ -739,11 +762,54 @@ async function tvStatus() {
   // textContent : le nom de la TV vient du réseau, jamais interprété comme du HTML
   const tv = $("tv"), dot = document.createElement("span");
   dot.className = "dot " + (s.online && s.paired ? "on" : s.online ? "" : "off");
-  tv.replaceChildren(dot, !s.online ? "TV introuvable : allume-la ou passe en mode Art"
+  tv.replaceChildren(dot, s.choose ? "Plusieurs télés trouvées : clique pour choisir" : !s.online ? "TV introuvable : clique pour chercher"
                           : s.paired ? `${s.name} · ${s.host}` : `${s.name} trouvée, pas encore connectée`);
   tv.title = s.error || "";
   $("pair").hidden = s.paired;
   return s;
+}
+
+// ------------------------------------------------------------ choix de la télé, reconnexion
+
+async function scanTV() {
+  const sub = $("tvdlg-sub"), ul = $("tvdlg-list");
+  sub.textContent = "Recherche des télés sur le réseau…"; ul.replaceChildren(); $("tvdlg-scan").disabled = true;
+  let r; try { r = await api.tv_frames(); } catch (e) { r = { error: String(e?.message || e) }; }
+  $("tvdlg-scan").disabled = false;
+  if (!$("tvdlg").open) return;
+  if (!r || r.error) { sub.textContent = r?.error || "Recherche impossible."; return; }
+  $("tvdlg-forget").hidden = !r.paired;
+  const mine = r.frames.some((f) => f.paired);
+  sub.textContent = !r.frames.length ? "Aucune The Frame trouvée. Allume-la (le mode Art suffit) et vérifie que tu es sur le même réseau qu'elle."
+    : mine ? "Ta télé est connectée."
+    : r.paired ? "Ta télé connectée ne répond pas. Allume-la, ou oublie-la pour en connecter une autre."
+    : r.frames.length > 1 ? "Plusieurs télés trouvées : choisis celle à connecter." : "Télé trouvée : clique dessus pour la connecter.";
+  for (const f of r.frames) {  // textContent : le nom vient du réseau, jamais interprété comme du HTML
+    const li = document.createElement("li"), b = document.createElement("button"); b.type = "button";
+    b.innerHTML = `<span class="name"></span><span class="meta"></span>${f.paired ? '<span class="badge">Connectée</span>' : ""}`;
+    b.querySelector(".name").textContent = f.name || "The Frame"; b.querySelector(".meta").textContent = f.host;
+    b.disabled = r.paired;  // on ne change pas de télé sans avoir oublié l'actuelle
+    b.onclick = () => { $("tvdlg").close(); connectTV(false, f.host); };
+    li.append(b); ul.append(li);
+  }
+}
+
+function openTV() { if (working) return; const d = $("tvdlg"); $("tvdlg-host").value = ""; d.showModal(); d.focus(); scanTV(); }
+
+async function useAddress(host) {
+  if (!host) return;
+  const s = await api.tv_status().catch(() => null);
+  if (!s?.paired) { $("tvdlg").close(); return connectTV(false, host); }
+  const r = await api.tv_use(host).catch((e) => ({ error: String(e?.message || e) }));
+  if (r?.error) { $("tvdlg-sub").textContent = r.error; return; }
+  $("tvdlg").close(); toast(`${r.name || "Télé"} retrouvée à l'adresse ${r.host}`); tvStatus();
+}
+
+async function forgetTV() {
+  $("tvdlg").close();
+  if (!(await ask("Oublier cette télé ?", "L'app n'aura plus l'autorisation de cette télé : il faudra la reconnecter (ou en connecter une autre) avec la télécommande.\n\nTes playlists et les images déjà sur la télé ne sont pas touchées.", "Oublier", true))) return;
+  const r = await api.tv_forget().catch((e) => ({ error: String(e?.message || e) }));
+  toast(r?.error ? `Échec : ${r.error}` : "Télé oubliée"); await refresh(); tvStatus();
 }
 
 // ------------------------------------------------------------ première connexion à la télé
@@ -755,7 +821,7 @@ const PAIR_INTRO = "La première fois, la télé doit autoriser cette app. Ça p
   "Si macOS demande l'accès au réseau local, accepte : c'est ce qui permet de trouver la télé.";
 
 // Résout à true une fois la télé connectée (feuille fermée par l'utilisateur), false sinon.
-async function connectTV(intro = true) {
+async function connectTV(intro = true, host = null) {
   if (working) return false;
   if (intro && !(await ask("Connecter ta télé", PAIR_INTRO, "Connecter", false, "Plus tard"))) return false;
   working = true;
@@ -770,13 +836,14 @@ async function connectTV(intro = true) {
     sheet.note("Une demande s'affiche sur la télé : choisis « Autoriser » avec la télécommande. Tu as 30 secondes.", "warn");
   }, 300);
   let r;
-  try { r = await api.pair(); } catch (e) { r = { error: String(e?.message || e) }; }
+  try { r = await api.pair(host); } catch (e) { r = { error: String(e?.message || e) }; }
   clearInterval(poll); working = false;
   try { await tvStatus(); } catch (e) { /* le voyant se mettra à jour au prochain tour */ }
   return new Promise((resolve) => {
     if (!r || r.error) {
       sheet.finish({ ok: false, title: "La télé n'est pas connectée", note: r?.error || "Erreur inconnue", noteClass: "error",
-        actions: [["Fermer", () => { sheet.close(); resolve(false); }], ["Réessayer", () => { sheet.close(); resolve(connectTV(false)); }, true]] });
+        actions: [["Fermer", () => { sheet.close(); resolve(false); }], ["Choisir la télé", () => { sheet.close(); resolve(false); openTV(); }],
+                  ["Réessayer", () => { sheet.close(); resolve(connectTV(false, host)); }, true]] });
     } else {
       sheet.detail("allow", "autorisée");
       sheet.finish({ ok: true, title: "Télé connectée", sub: `${r.name} · ${r.host}`,
@@ -1047,6 +1114,11 @@ window.addEventListener("pywebviewready", async () => {
   };
   $("updates").onclick = () => api.check_updates();
   $("pair").onclick = () => connectTV();
+  $("tv").onclick = () => openTV();
+  $("tvdlg-close").onclick = () => $("tvdlg").close();
+  $("tvdlg-scan").onclick = () => scanTV();
+  $("tvdlg-forget").onclick = () => forgetTV();
+  $("tvdlg-form").onsubmit = (e) => { e.preventDefault(); useAddress($("tvdlg-host").value.trim()); };
   $("import").onclick = () => importExplore();
   $("explore").onclick = () => openExplorer();
   document.addEventListener("click", () => { if (openMenu) { openMenu = null; renderFilters(); } });

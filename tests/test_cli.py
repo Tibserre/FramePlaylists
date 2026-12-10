@@ -1,12 +1,16 @@
 import datetime as dt
 import io
+import os
 import tempfile
 import unittest
 from pathlib import Path
 
 from PIL import Image
 
-from frame_art import cli
+os.environ.setdefault("FRAME_ART_HOME", tempfile.mkdtemp())  # avant tout import de frame_art : jamais le vrai jeton
+from frame_art import cli  # noqa: E402
+
+assert ".config/frame-art" not in str(cli.STATE_DIR)
 
 
 class PeriodTest(unittest.TestCase):
@@ -51,8 +55,7 @@ class JpegTest(unittest.TestCase):
 
 class IdentityTest(unittest.TestCase):
     def test_token_only_sent_to_paired_tv(self):
-        state = Path(tempfile.mkdtemp())
-        cli.STATE_DIR, cli.MANIFEST = state, state / "manifest.json"
+        cli.save_manifest({"images": {}})
         cli.check_identity({"device": {"duid": "uuid:A"}})
         cli.check_identity({"device": {"duid": "uuid:A"}})
         with self.assertRaises(cli.Fail):

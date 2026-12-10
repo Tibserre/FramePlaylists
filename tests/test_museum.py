@@ -4,6 +4,7 @@ import unittest
 
 # avant tout import de frame_art : sinon les tests écrivent dans la vraie bibliothèque de l'utilisateur
 os.environ.setdefault("FRAME_PLAYLISTS_HOME", tempfile.mkdtemp())
+os.environ.setdefault("FRAME_ART_HOME", tempfile.mkdtemp())  # jeton et suivi de la TV : jamais les vrais
 os.environ["FRAME_PLAYLISTS_CACHE"] = tempfile.mkdtemp()
 from frame_art import cli, museum  # noqa: E402
 
