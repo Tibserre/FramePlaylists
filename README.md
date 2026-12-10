@@ -227,5 +227,5 @@ afficher une demande d'accès au « Réseau local » : l'accepter.
 ## Tests
 
 ```bash
-uv run python -m unittest discover -s tests -v   # 9 tests
+uv run python -m unittest discover -s tests
 ```

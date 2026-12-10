@@ -12,3 +12,4 @@ macos/dist/
 macos/vendor/
 macos/build.log
 macos/releases/
+macos/backup/
