@@ -1,0 +1,6 @@
+#!/bin/sh
+# L'installeur tourne en root : on rend l'app à l'utilisateur connecté, sinon Sparkle
+# demanderait un mot de passe administrateur à chaque mise à jour.
+USER_NAME=$(stat -f%Su /dev/console)
+[ -n "$USER_NAME" ] && [ "$USER_NAME" != "root" ] && chown -R "$USER_NAME" "/Applications/Frame Playlists.app"
+exit 0

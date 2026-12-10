@@ -10,18 +10,24 @@ Testé le 2026-12-09 sur une **The Frame 50" 2025 (TQ50LS03FAUXXC)**, firmware
 
 ## Installer l'app
 
-1. Télécharge `FramePlaylists-x.y.z.zip` depuis la page
-   [Releases](https://github.com/Tibserre/FramePlaylists/releases/latest), décompresse-le et
-   glisse **Frame Playlists** dans `/Applications` (nécessaire pour les mises à jour automatiques).
-2. L'app n'est **pas notariée par Apple** (pas de compte développeur payant). Au premier lancement,
-   macOS la bloque : ouvre *Réglages Système > Confidentialité et sécurité* et clique
-   **« Ouvrir quand même »**, ou lance :
+**Le plus simple : une commande dans le Terminal.** Elle télécharge la dernière version, l'installe
+dans `/Applications` et la lance, sans aucun blocage de macOS :
 
-   ```bash
-   xattr -dr com.apple.quarantine "/Applications/Frame Playlists.app"
-   ```
-3. Au premier envoi, accepte l'accès au réseau local (macOS) puis la demande d'autorisation qui
-   s'affiche **sur la TV**.
+```bash
+curl -fsSL https://raw.githubusercontent.com/Tibserre/FramePlaylists/main/install.sh | bash
+```
+
+**Ou avec l'installeur :** télécharge `FramePlaylists-x.y.z.pkg` depuis la page
+[Releases](https://github.com/Tibserre/FramePlaylists/releases/latest). L'app n'est **pas notariée
+par Apple** (pas de compte développeur payant), donc un double-clic est refusé la première fois :
+fais **clic droit > Ouvrir** sur le `.pkg`, ou *Réglages Système > Confidentialité et sécurité >
+« Ouvrir quand même »*. Une fois installée par le `.pkg`, l'app se lance normalement.
+
+Le `.zip` de la même page sert aux mises à jour automatiques ; on peut aussi l'installer à la main
+(glisser l'app dans `/Applications`, puis « Ouvrir quand même » au premier lancement).
+
+Au premier envoi, accepte l'accès au réseau local (macOS) puis la demande d'autorisation qui
+s'affiche **sur la TV**.
 
 macOS 13 ou plus récent, Mac Apple Silicon (le build publié est arm64).
 
@@ -72,8 +78,8 @@ macos/release.sh
 
 Le script construit l'app, signe le zip avec la clé privée Sparkle
 (`~/.config/frame-art/sparkle_private_key`, hors du dépôt : sans elle, impossible de publier une
-mise à jour acceptée par les apps installées), met à jour `appcast.xml`, pousse le tag et crée la
-release GitHub.
+mise à jour acceptée par les apps installées), met à jour `appcast.xml`, fabrique le `.pkg`,
+pousse le tag et crée la release GitHub avec le `.zip` et le `.pkg`.
 
 ## Installation (CLI)
 

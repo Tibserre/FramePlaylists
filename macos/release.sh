@@ -24,5 +24,6 @@ git add ../appcast.xml
 git commit -m "Version $V"
 git tag "v$V"
 git push origin HEAD "v$V"
-gh release create "v$V" "$ZIP" --repo $REPO --title "Frame Playlists $V" --generate-notes
+PKG="$(./pkg.sh)"
+gh release create "v$V" "$PKG" "$ZIP" --repo $REPO --title "Frame Playlists $V" --generate-notes
 echo "Publié : https://github.com/$REPO/releases/tag/v$V"
