@@ -22,8 +22,8 @@ Il faut un Mac Apple Silicon sous macOS 13 ou plus récent. L'app se met ensuite
 ## Utiliser
 
 1. **Crée une playlist** et glisse tes photos dedans, depuis Photos ou le Finder. Les photos d'iPhone (HEIC) passent.
-2. **Choisis le rythme** : aléatoire ou dans l'ordre, de 3 minutes à 1 semaine par photo.
-3. **Envoie sur la TV** quand tu es chez toi, sur le même Wi-Fi. La première fois, accepte la demande qui s'affiche sur la télé.
+2. **Envoie sur la TV** quand tu es chez toi, sur le même Wi-Fi. La première fois, accepte la demande qui s'affiche sur la télé.
+3. **Choisis le rythme** au moment d'envoyer : aléatoire ou dans l'ordre, de 3 minutes à 1 semaine par photo.
 
 Ensuite tu peux fermer l'app et éteindre le Mac : la TV tourne seule.
 

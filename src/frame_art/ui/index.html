@@ -99,8 +99,7 @@
   .skeleton, .cell.wait { animation: shimmer 1.4s linear infinite; }
   @keyframes shimmer { to { background-position: -300% 0; } }
   @keyframes pop { from { opacity: 0; transform: scale(.97); } }
-  .empty { grid-column: 1 / -1; margin: 30px auto; width: min(520px, 100%); text-align: center; color: var(--muted); padding: 46px 30px; border-radius: 22px;
-           border: 1.5px dashed transparent; background: linear-gradient(var(--card), var(--card)) padding-box, var(--aurora) border-box; }
+  .empty { grid-column: 1 / -1; margin: 30px auto; width: min(520px, 100%); text-align: center; color: var(--muted); padding: 46px 30px; border-radius: 22px; }
   .empty strong { display: block; color: var(--ink); font-size: 18px; letter-spacing: -.01em; margin-bottom: 6px; }
   .empty button { margin-top: 18px; }
 
@@ -113,9 +112,8 @@
   #push { display: flex; align-items: center; gap: 8px; }
 
   /* fenêtres : confirmation et feuille de progression */
-  dialog { border: 1.5px solid transparent; border-radius: 24px; padding: 26px 28px 22px; width: min(480px, calc(100vw - 40px)); color: var(--ink);
-           background: linear-gradient(var(--card), var(--card)) padding-box, var(--aurora) border-box;
-           box-shadow: 0 30px 80px rgba(22, 21, 26, .28); }
+  dialog { border: none; border-radius: 24px; padding: 26px 28px 22px; width: min(480px, calc(100vw - 40px)); color: var(--ink);
+           background: var(--card); box-shadow: 0 30px 80px rgba(22, 21, 26, .28); }
   dialog:focus { outline: none; }  /* sans bouton, c'est la feuille qui prend le focus */
   dialog[open] { animation: rise .25s cubic-bezier(.2, .9, .3, 1.1); }
   @keyframes rise { from { opacity: 0; transform: translateY(12px) scale(.98); } }
@@ -124,6 +122,7 @@
   dialog p { margin: 0 0 10px; color: var(--muted); white-space: pre-line; }
   dialog .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
   dialog .actions:empty { display: none; }
+  .opts { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-top: 16px; }
   #sheet { width: min(560px, calc(100vw - 40px)); }
   #sheet-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -180,8 +179,8 @@
   @keyframes rot { to { transform: rotate(360deg); } }
 
   #drop { position: fixed; inset: 10px 10px 10px 236px; display: none; place-items: center; border-radius: 18px; pointer-events: none; z-index: 5;
-          font-size: 22px; font-weight: 680; letter-spacing: -.02em; border: 2px dashed transparent;
-          background: linear-gradient(color-mix(in srgb, var(--card) 86%, transparent), color-mix(in srgb, var(--card) 86%, transparent)) padding-box, var(--aurora) border-box;
+          font-size: 22px; font-weight: 680; letter-spacing: -.02em; border: 2px dashed var(--faint);
+          background: color-mix(in srgb, var(--card) 86%, transparent);
           -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
   body.dragging #drop { display: grid; }
   #toast { position: fixed; bottom: 78px; left: calc(50% + 113px); transform: translate(-50%, 8px); background: var(--btn); color: var(--btn-ink); z-index: 20;
@@ -209,13 +208,6 @@
     <button id="del" class="ghost danger" type="button">Supprimer</button>
   </header>
   <div class="controls">
-    <div class="seg" role="group" aria-label="Ordre de lecture">
-      <button type="button" id="shuffle" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h2.5c3.5 0 3.5 7 7 7H14M2 11.5h2.5c1 0 1.7-.5 2.3-1.3M14 4.5h-2.5c-1 0-1.7.5-2.3 1.3M12 2.5l2 2-2 2M12 9.5l2 2-2 2"/></svg>Aléatoire</button>
-      <button type="button" id="ordered" aria-pressed="false">Dans l'ordre</button>
-    </div>
-    <label class="inline">Change toutes les
-      <select id="interval"></select>
-    </label>
     <span class="spacer"></span>
     <button id="add" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Ajouter des photos</button>
   </div>
@@ -234,6 +226,24 @@
   <div class="actions">
     <button type="button" id="dlg-cancel">Annuler</button>
     <button type="button" id="dlg-ok" class="primary"></button>
+  </div>
+</dialog>
+
+<dialog id="send" aria-labelledby="send-title">
+  <h2 id="send-title">Envoyer sur la TV</h2>
+  <p id="send-sub"></p>
+  <div class="opts">
+    <div class="seg" role="group" aria-label="Ordre de lecture">
+      <button type="button" id="shuffle" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4.5h2.5c3.5 0 3.5 7 7 7H14M2 11.5h2.5c1 0 1.7-.5 2.3-1.3M14 4.5h-2.5c-1 0-1.7.5-2.3 1.3M12 2.5l2 2-2 2M12 9.5l2 2-2 2"/></svg>Aléatoire</button>
+      <button type="button" id="ordered" aria-pressed="false">Dans l'ordre</button>
+    </div>
+    <label class="inline">Change toutes les
+      <select id="interval"></select>
+    </label>
+  </div>
+  <div class="actions">
+    <button type="button" id="send-cancel">Annuler</button>
+    <button type="button" id="send-ok" class="primary">Envoyer</button>
   </div>
 </dialog>
 
@@ -274,6 +284,18 @@ function ask(title, text, okLabel, danger = false, cancelLabel = "Annuler") {
     ok.onclick = () => done(true); $("dlg-cancel").onclick = () => done(false);
     dlg.oncancel = () => resolve(false);
     dlg.showModal(); $("dlg-cancel").focus();
+  });
+}
+
+// ordre et fréquence se choisissent au moment d'envoyer ; ils restent mémorisés par playlist
+function askSend() {
+  return new Promise((resolve) => {
+    const dlg = $("send");
+    $("send-sub").textContent = `« ${current.name} » · ${plural(current.photos.length, "photo", "photos")}`;
+    const done = (v) => { dlg.close(); resolve(v); };
+    $("send-ok").onclick = () => done(true); $("send-cancel").onclick = () => done(false);
+    dlg.oncancel = () => resolve(false);
+    dlg.showModal(); $("send-ok").focus();
   });
 }
 
@@ -673,7 +695,7 @@ window.addEventListener("pywebviewready", async () => {
     try {
       const s = await tvStatus();
       if (!s.online) toast("TV introuvable : allume-la (le mode Art suffit) puis réessaie.", 6000);
-      else if (s.paired || await connectTV()) await push();
+      else if ((s.paired || await connectTV()) && await askSend()) await push();
     }
     finally { $("push").disabled = !current?.photos?.length; }
   };
