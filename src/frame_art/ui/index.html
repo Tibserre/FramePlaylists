@@ -47,7 +47,7 @@
   /* barre latérale, posée sur le fond */
   aside { display: flex; flex-direction: column; padding: 16px 8px 12px 12px; min-height: 0; }
   .brand { display: flex; align-items: center; gap: 9px; margin: 2px 8px 18px; font-weight: 650; letter-spacing: -.01em; }
-  .brand i { width: 22px; height: 15px; border-radius: 4px; background: var(--aurora); box-shadow: 0 0 0 2px var(--ink); }
+  .brand .mark { width: 24px; height: 24px; flex: none; }
   aside h1 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: 0 10px 6px; }
   .lists { list-style: none; margin: 0; padding: 0 0 4px; }
   #lists { overflow: auto; flex: 1; min-height: 40px; }
@@ -60,9 +60,14 @@
   .lists .meta { color: var(--faint); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
   .live { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px; color: #16151a; background: var(--aurora); }
   #new { margin: 8px 0 0; display: flex; align-items: center; justify-content: center; gap: 6px; background: transparent; border-style: dashed; color: var(--muted); }
-  .about { margin: 10px 10px 0; font-size: 11px; color: var(--faint); display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
-  .about button { padding: 0; border: none; background: none; color: var(--muted); font-size: 11px; text-decoration: underline; text-underline-offset: 2px; }
-  .about button:hover { background: none; color: var(--ink); }
+  .foot { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
+  .foot button { color: var(--muted); display: flex; align-items: center; gap: 9px; }
+  .foot button:hover { color: var(--ink); }
+  .foot svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .aboutrow { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding: 12px 0 0; margin-top: 4px; }
+  .aboutrow span { flex: 1; color: var(--muted); font-size: 13px; }
+  #settings h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: 16px 0 4px; }
+  #settings-keys[hidden] + #settings-list { display: none; }
 
   /* carte principale flottante */
   main { margin: 10px 10px 10px 0; background: var(--card); border-radius: 18px; box-shadow: var(--shadow); border: 1px solid var(--line);
@@ -164,10 +169,12 @@
   .empty button { margin-top: 18px; }
 
   footer { border-top: 1px solid var(--line); padding: 12px 18px 12px 26px; display: flex; align-items: center; gap: 14px; }
-  #tv { color: var(--muted); font-size: 13px; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 10px; border-radius: 999px; background: var(--soft);
-        overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  #tv { border: none; cursor: pointer; }
-  #tv:hover:not(:disabled) { background: var(--hover); }
+  #tv { border: none; background: none; cursor: pointer; color: var(--muted); font-size: 13px; display: inline-flex; align-items: center; gap: 8px;
+        padding: 6px 10px; margin-left: -10px; border-radius: 10px; min-width: 0; white-space: nowrap; }
+  #tv:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+  #tv svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  #tv .label { overflow: hidden; text-overflow: ellipsis; }
+  #tv.on { color: var(--ink); }
   #plan-list { margin: 6px -10px 10px; }
   #plan-list li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
   #plan-list li button { width: auto; flex: none; color: var(--muted); }
@@ -176,7 +183,7 @@
   #plan-time { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 10px; }
   #plan-days button { padding: 5px 9px; }
   #plan-note { min-height: 18px; margin: 10px 0 0; font-size: 12px; }
-  .service { border-top: 1px solid var(--line); padding: 12px 0; }
+  .service { padding: 4px 0 12px; }
   .service strong { display: block; }
   .service small { display: block; color: var(--muted); margin: 2px 0 8px; }
   .service div { display: flex; gap: 8px; align-items: center; }
@@ -278,13 +285,17 @@
 </head>
 <body>
 <aside aria-label="Playlists">
-  <div class="brand"><i aria-hidden="true"></i>Frame Playlists</div>
+  <div class="brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="7.5" y="3.5" width="14" height="10" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".4"/><rect x="2.5" y="8" width="16" height="12" rx="1.8" fill="var(--card)" stroke="currentColor" stroke-width="1.5"/><path d="M7.4 15.6a3.1 3.1 0 0 1 6.2 0z" fill="#e4683f"/><path d="M5 15.6h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Frame Playlists</div>
   <h1>Playlists</h1>
   <ul id="lists" class="lists"></ul>
   <button id="new" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Nouvelle playlist</button>
   <h1 class="second">Explorer</h1>
   <ul class="lists"><li><button id="explore" type="button"><span class="name">Tableaux de musées</span></button></li></ul>
-  <div class="about"><span id="version"></span><button id="updates" type="button" hidden>Rechercher une mise à jour</button><button id="settings-open" type="button" hidden>Paramètres</button><button id="plan-open" type="button" hidden>Programmation</button><button id="logout" type="button" hidden>Se déconnecter</button></div>
+  <ul class="lists foot">
+    <li><button id="plan-open" type="button" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/></svg><span class="name">Programmation</span></button></li>
+    <li><button id="settings-open" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/></svg><span class="name">Paramètres</span></button></li>
+    <li><button id="logout" type="button" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 2.5h-3v11h3M10 5l3 3-3 3M13 8H6.5"/></svg><span class="name">Se déconnecter</span></button></li>
+  </ul>
 </aside>
 
 <main class="none">
@@ -301,7 +312,7 @@
   </div>
   <section id="scroll" aria-label="Photos de la playlist"><div id="grid"></div></section>
   <footer>
-    <button id="tv" type="button" aria-live="polite" aria-haspopup="dialog"><span class="dot"></span>Recherche de la TV…</button>
+    <button id="tv" type="button" aria-live="polite" aria-haspopup="dialog"></button>
     <button id="pair" type="button" hidden>Connecter la télé</button>
     <span class="spacer"></span>
     <button id="push" class="primary" type="button" disabled>Envoyer sur la TV<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
@@ -353,9 +364,10 @@
 
 <dialog id="settings" aria-labelledby="settings-title" tabindex="-1">
   <h2 id="settings-title">Paramètres</h2>
-  <p>Certaines collections demandent une clé personnelle, gratuite. Elle reste sur cet appareil et n'est envoyée qu'au service concerné.</p>
+  <h3 id="settings-keys">Collections supplémentaires</h3>
   <div id="settings-list"></div>
   <p id="settings-note" role="status"></p>
+  <div class="aboutrow"><span id="version"></span><button id="updates" type="button" hidden>Rechercher une mise à jour</button></div>
   <div class="actions"><button type="button" id="settings-close" class="primary">Fermer</button></div>
 </dialog>
 
@@ -795,14 +807,19 @@ async function setOpt(fields) {
   render();
 }
 
+const TV_ICON = '<svg viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="3.5" width="14" height="9" rx="1.5"/><path d="M6.5 15h5"/></svg>';
+
+function showTV(state, text, title = "") {  // textContent : le nom de la télé vient du réseau, jamais interprété comme du HTML
+  const tv = $("tv"), label = Object.assign(document.createElement("span"), { className: "label", textContent: text });
+  const dot = Object.assign(document.createElement("span"), { className: "dot " + state });
+  tv.className = state; tv.title = title; tv.innerHTML = TV_ICON; tv.append(label, dot);
+}
+
 async function tvStatus() {
   const s = await api.tv_status();
-  // textContent : le nom de la TV vient du réseau, jamais interprété comme du HTML
-  const tv = $("tv"), dot = document.createElement("span");
-  dot.className = "dot " + (s.online && s.paired ? "on" : s.online ? "" : "off");
-  tv.replaceChildren(dot, s.choose ? "Plusieurs télés trouvées : clique pour choisir" : !s.online ? "TV introuvable : clique pour chercher"
-                          : s.paired ? `${s.name} · ${s.host}` : `${s.name} trouvée, pas encore connectée`);
-  tv.title = s.error || "";
+  showTV(s.online && s.paired ? "on" : s.online || s.choose ? "" : "off",
+         s.choose ? "Plusieurs télés détectées" : s.online ? (s.paired ? s.name || "The Frame" : `${s.name || "The Frame"} · à connecter`)
+         : s.paired ? "Télé hors ligne" : "Aucune télé détectée", s.error || (s.host ? `Adresse ${s.host}` : ""));
   $("pair").hidden = s.paired;
   return s;
 }
@@ -854,12 +871,12 @@ function setupServer() {  // boutons et comportements propres au mode serveur
 
 async function renderSettings(note = "") {
   const list = await api.services().catch(() => []), box = $("settings-list");
-  $("settings-open").hidden = !list.length;
+  $("settings-keys").hidden = !(Array.isArray(list) && list.length);
   $("settings-note").textContent = note; box.replaceChildren();
   for (const s of Array.isArray(list) ? list : []) {
     const el = document.createElement("section"); el.className = "service";
     el.innerHTML = `<strong></strong><small></small><div></div>`;
-    el.querySelector("strong").textContent = s.name; el.querySelector("small").textContent = s.note;
+    el.querySelector("strong").textContent = s.name; el.querySelector("small").textContent = s.note + " Elle reste sur cet appareil.";
     const row = el.querySelector("div"), btn = (label, fn) => { const b = Object.assign(document.createElement("button"), { type: "button", textContent: label }); b.onclick = fn; return b; };
     const save = async (value) => {
       const r = await api.set_key(s.id, value).catch((e) => ({ error: String(e?.message || e) }));
@@ -1232,7 +1249,7 @@ window.addEventListener("pywebviewready", async () => {
   $("tv").onclick = () => openTV();
   $("settings-open").onclick = async () => { await renderSettings(); const d = $("settings"); d.showModal(); d.focus(); };
   $("settings-close").onclick = () => $("settings").close();
-  renderSettings();
+  renderSettings(); showTV("", "Recherche de la télé…");
   $("tvdlg-close").onclick = () => $("tvdlg").close();
   $("tvdlg-scan").onclick = () => scanTV();
   $("tvdlg-forget").onclick = () => forgetTV();
@@ -1254,7 +1271,7 @@ window.addEventListener("pywebviewready", async () => {
   tvStatus().then((s) => { if (!s.paired) connectTV(); });
   setInterval(() => { if (!working) tvStatus(); }, 30000);
   // Sparkle démarre juste après la fenêtre : on relit un peu plus tard pour afficher le lien
-  const about = async () => { const a = await api.about(); $("version").textContent = `v${a.version}`; $("updates").hidden = !a.updater; };
+  const about = async () => { const a = await api.about(); $("version").textContent = `Frame Playlists ${a.version}`; $("updates").hidden = !a.updater; };
   if (window.FRAME_SERVER) setupServer();
   about(); setTimeout(about, 3000);
 });
