@@ -123,9 +123,9 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(c.getresponse().status, 400)
         c.close()
 
-    def test_too_many_connections_do_not_pile_up_threads(self):
+    def test_one_device_cannot_take_every_connection(self):
         import socket
-        idle = [socket.create_connection(("127.0.0.1", self.port)) for _ in range(server.MAX_CLIENTS)]
+        idle = [socket.create_connection(("127.0.0.1", self.port)) for _ in range(server.MAX_PER_CLIENT)]
         try:
             time.sleep(0.3)
             extra = socket.create_connection(("127.0.0.1", self.port))

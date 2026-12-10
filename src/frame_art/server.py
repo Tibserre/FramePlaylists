@@ -36,6 +36,7 @@ PORT = 8765
 MAX_BODY = 64 * 1024 * 1024    # une photo de 45 Mo encodée en base64 : seulement pour import_data, une fois connecté
 SMALL_BODY = 64 * 1024         # toutes les autres requêtes, dont la connexion
 MAX_CLIENTS = 32               # connexions traitées en même temps
+MAX_PER_CLIENT = 8             # dont par appareil : un seul appareil ne peut pas occuper toutes les places
 SESSION_SECONDS = 30 * 86400
 MAX_FAILS, LOCK_SECONDS = 5, 15 * 60
 MAX_RULES = 20
@@ -213,21 +214,32 @@ class Server(http.server.ThreadingHTTPServer):
         self.api, self.hosts, self.secure = ServerApi(), hosts, secure
         self.sessions: dict[str, float] = {}     # empreinte du jeton de session -> expiration
         self.fails: dict[str, list[float]] = {}  # adresse du client -> heures des mots de passe refusés
-        self.lock, self.slots = threading.Lock(), threading.BoundedSemaphore(MAX_CLIENTS)
+        self.lock, self.open = threading.Lock(), {}  # adresse du client -> connexions en cours
         self.page = app.UI.read_text(encoding="utf-8").replace("</body>", SHIM + "</body>")
         self.page_csp, self.login_csp = csp(self.page), csp(LOGIN)
 
     def process_request(self, request, client_address):
-        """Au-delà de MAX_CLIENTS connexions simultanées, la suivante est fermée au lieu d'ouvrir un fil de plus."""
-        if not self.slots.acquire(blocking=False):
-            return self.shutdown_request(request)
+        """Refuse d'emblée ce qui ne vient pas du réseau local, et borne les connexions simultanées, au total et
+        par appareil : la connexion en trop est fermée au lieu d'ouvrir un fil de plus."""
+        ip = client_address[0]
+        try:
+            local = ipaddress.ip_address(ip).is_private
+        except ValueError:
+            local = False
+        with self.lock:
+            if not local or self.open.get(ip, 0) >= MAX_PER_CLIENT or sum(self.open.values()) >= MAX_CLIENTS:
+                return self.shutdown_request(request)
+            self.open[ip] = self.open.get(ip, 0) + 1
         super().process_request(request, client_address)
 
     def process_request_thread(self, request, client_address):
         try:
             super().process_request_thread(request, client_address)
         finally:
-            self.slots.release()
+            with self.lock:
+                self.open[client_address[0]] -= 1
+                if not self.open[client_address[0]]:
+                    del self.open[client_address[0]]
 
     def handle_error(self, request, client_address):
         cli.log(f"{client_address[0]} connexion interrompue")  # pas de trace complète pour un client qui raccroche
@@ -241,7 +253,7 @@ class Server(http.server.ThreadingHTTPServer):
 
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version, sys_version, protocol_version = "FramePlaylists", "", "HTTP/1.1"
-    timeout = 30  # une connexion qui traîne ne bloque pas un fil indéfiniment
+    timeout = 15  # une connexion muette (ou gardée ouverte sans rien demander) est fermée après ce délai
 
     def setup(self):
         # La poignée de main TLS se fait ici, dans le fil du client et avec un délai : un client qui se

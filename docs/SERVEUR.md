@@ -73,7 +73,8 @@ Ce que fait le serveur :
 - Session par cookie `HttpOnly`, `SameSite=Strict`, valable 30 jours ; « Se déconnecter » la supprime.
 - Il vérifie l'en-tête `Host` (contre le DNS rebinding), l'`Origin`, et exige un en-tête propre à l'app :
   un site web ouvert dans ton navigateur ne peut pas piloter le serveur.
-- Seule une liste fermée de fonctions est appelable ; les envois sont limités à 64 Mo.
+- Seule une liste fermée de fonctions est appelable. Rien n'est lu avant connexion ; les envois sont limités à 64 Mo pour une photo, 64 Ko sinon.
+- Connexions simultanées plafonnées (32 au total, 8 par appareil), fermées après 15 secondes de silence. Un appareil malveillant déjà sur ton réseau peut quand même gêner le serveur ; il ne peut pas y entrer.
 - Les secrets (jeton de la télé, clés, mot de passe haché) sont dans `~/.config/frame-art`, lisibles par toi seul.
 - Aucune dépendance ajoutée : le serveur n'utilise que la bibliothèque standard de Python.
 
