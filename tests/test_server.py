@@ -77,7 +77,7 @@ class ServerTest(unittest.TestCase):
         cookie = self.login()
         for name in ("pick_photos", "import_picked", "check_updates", "open_key_page", "__init__", "tick", "busy", "../state", "nope"):
             self.assertEqual(self.call("POST", f"/api/{name}", [], cookie=cookie)[0].status, 404, name)
-        self.assertEqual(self.call("POST", "/api/state", {"pas": "une liste"}, cookie=cookie)[0].status, 404)
+        self.assertEqual(self.call("POST", "/api/state", {"pas": "une liste"}, cookie=cookie)[0].status, 400)
         self.assertIn("error", json.loads(self.call("POST", "/api/playlist", [1, 2, 3], cookie=cookie)[1]))
         self.assertEqual(self.call("GET", "/api/state", cookie=cookie)[0].status, 404)
         self.assertEqual(self.call("GET", "/../../etc/passwd", cookie=cookie)[0].status, 404)
@@ -100,19 +100,74 @@ class ServerTest(unittest.TestCase):
             self.srv.fails.clear()
             self.assertEqual(self.call("POST", "/login", bad)[0].status, 403)
 
-    def test_oversized_and_malformed_bodies(self):
-        cookie = self.login()
+    def announce(self, path, size, cookie=None):
+        """Annonce un corps de `size` octets sans l'envoyer : le serveur doit répondre sans l'attendre."""
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
-        c.putrequest("POST", "/api/state")
-        for k, v in (("Host", self.host), ("X-Requested-With", server.HEADER), ("Cookie", cookie), ("Content-Length", str(server.MAX_BODY + 1))):
+        c.putrequest("POST", path)
+        for k, v in (("Host", self.host), ("X-Requested-With", server.HEADER), ("Cookie", cookie or ""), ("Content-Length", str(size))):
             c.putheader(k, v)
         c.endheaders()
-        self.assertEqual(c.getresponse().status, 413)
+        status = c.getresponse().status
         c.close()
+        return status
+
+    def test_bodies_are_bounded_before_being_read(self):
+        cookie = self.login()
+        self.assertEqual(self.announce("/api/import_data", server.MAX_BODY), 401)  # pas connecté : rien n'est lu
+        self.assertEqual(self.announce("/login", server.SMALL_BODY + 1), 413)
+        self.assertEqual(self.announce("/api/nope", server.MAX_BODY, cookie), 404)
+        self.assertEqual(self.announce("/api/state", server.SMALL_BODY + 1, cookie), 413)  # 64 Mo : import_data seulement
+        self.assertEqual(self.announce("/api/import_data", server.MAX_BODY + 1, cookie), 413)
         c = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)
         c.request("POST", "/api/state", body="{pas du json", headers={"Host": self.host, "X-Requested-With": server.HEADER, "Cookie": cookie})
         self.assertEqual(c.getresponse().status, 400)
         c.close()
+
+    def test_too_many_connections_do_not_pile_up_threads(self):
+        import socket
+        idle = [socket.create_connection(("127.0.0.1", self.port)) for _ in range(server.MAX_CLIENTS)]
+        try:
+            time.sleep(0.3)
+            extra = socket.create_connection(("127.0.0.1", self.port))
+            extra.settimeout(5)
+            extra.sendall(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+            try:
+                self.assertEqual(extra.recv(100), b"")  # fermée d'emblée
+            except ConnectionError:
+                pass
+            extra.close()
+        finally:
+            for s in idle:
+                s.close()
+        time.sleep(0.3)
+        self.assertEqual(self.call("GET", "/")[0].status, 200)  # les places sont rendues
+
+    @unittest.skipUnless(__import__("shutil").which("openssl"), "openssl absent")
+    def test_tls_handshake_does_not_block_other_clients(self):
+        import socket, ssl, subprocess
+        d = tempfile.mkdtemp()
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=localhost",
+                        "-keyout", f"{d}/k.pem", "-out", f"{d}/c.pem"], check=True, capture_output=True)
+        srv = server.make_server("127.0.0.1", 0, cert=f"{d}/c.pem", key=f"{d}/k.pem")
+        port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        silent = socket.create_connection(("127.0.0.1", port))  # se connecte et n'envoie jamais rien
+        try:
+            ctx = ssl.create_default_context()
+            ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE  # certificat de test auto-signé
+            c = http.client.HTTPSConnection("127.0.0.1", port, timeout=5, context=ctx)
+            c.request("GET", "/", headers={"Host": f"127.0.0.1:{port}"})
+            r = c.getresponse()
+            self.assertEqual(r.status, 200)
+            r.read()
+            c.request("POST", "/login", body=json.dumps({"password": self.password}),
+                      headers={"Host": f"127.0.0.1:{port}", "X-Requested-With": server.HEADER})
+            self.assertIn("Secure", c.getresponse().getheader("Set-Cookie"))
+            c.close()
+        finally:
+            silent.close()
+            srv.shutdown()
+            srv.server_close()
 
     def test_password_is_stored_hashed_and_private(self):
         raw = server.CONFIG.read_text(encoding="utf-8")

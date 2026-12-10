@@ -33,7 +33,9 @@ from frame_art import app, cli, playlists as P
 
 CONFIG = cli.STATE_DIR / "server.json"
 PORT = 8765
-MAX_BODY = 64 * 1024 * 1024    # une photo de 45 Mo encodée en base64
+MAX_BODY = 64 * 1024 * 1024    # une photo de 45 Mo encodée en base64 : seulement pour import_data, une fois connecté
+SMALL_BODY = 64 * 1024         # toutes les autres requêtes, dont la connexion
+MAX_CLIENTS = 32               # connexions traitées en même temps
 SESSION_SECONDS = 30 * 86400
 MAX_FAILS, LOCK_SECONDS = 5, 15 * 60
 MAX_RULES = 20
@@ -211,9 +213,24 @@ class Server(http.server.ThreadingHTTPServer):
         self.api, self.hosts, self.secure = ServerApi(), hosts, secure
         self.sessions: dict[str, float] = {}     # empreinte du jeton de session -> expiration
         self.fails: dict[str, list[float]] = {}  # adresse du client -> heures des mots de passe refusés
-        self.lock = threading.Lock()
+        self.lock, self.slots = threading.Lock(), threading.BoundedSemaphore(MAX_CLIENTS)
         self.page = app.UI.read_text(encoding="utf-8").replace("</body>", SHIM + "</body>")
         self.page_csp, self.login_csp = csp(self.page), csp(LOGIN)
+
+    def process_request(self, request, client_address):
+        """Au-delà de MAX_CLIENTS connexions simultanées, la suivante est fermée au lieu d'ouvrir un fil de plus."""
+        if not self.slots.acquire(blocking=False):
+            return self.shutdown_request(request)
+        super().process_request(request, client_address)
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self.slots.release()
+
+    def handle_error(self, request, client_address):
+        cli.log(f"{client_address[0]} connexion interrompue")  # pas de trace complète pour un client qui raccroche
 
     def locked_out(self, ip: str) -> bool:
         with self.lock:
@@ -225,6 +242,14 @@ class Server(http.server.ThreadingHTTPServer):
 class Handler(http.server.BaseHTTPRequestHandler):
     server_version, sys_version, protocol_version = "FramePlaylists", "", "HTTP/1.1"
     timeout = 30  # une connexion qui traîne ne bloque pas un fil indéfiniment
+
+    def setup(self):
+        # La poignée de main TLS se fait ici, dans le fil du client et avec un délai : un client qui se
+        # connecte sans rien envoyer ne bloque pas l'accueil des autres.
+        self.request.settimeout(self.timeout)
+        if isinstance(self.request, ssl.SSLSocket):
+            self.request.do_handshake()
+        super().setup()
 
     def log_message(self, fmt, *args):
         cli.log(f"{self.client_address[0]} {fmt % args}")
@@ -289,11 +314,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         origin, scheme = self.headers.get("Origin"), "https" if self.server.secure else "http"
         if self.headers.get("X-Requested-With") != HEADER or (origin and origin != f"{scheme}://{self.headers['Host']}"):
             return self.refuse(403, "Requête refusée.")
+        # Tout est décidé avant de lire le corps : rien d'inconnu ou de non connecté ne fait lire 64 Mo au serveur.
+        key, name = self.session(), self.path.removeprefix("/api/")
+        if self.path != "/login" and not key:
+            return self.refuse(401, "Connexion requise.")
+        if self.path not in ("/login", "/logout") and not (self.path.startswith("/api/") and name in ALLOWED):
+            return self.refuse(404, "Fonction inconnue.")
         try:
             length = int(self.headers.get("Content-Length", ""))
         except ValueError:
             return self.refuse(411, "Taille manquante.")
-        if not 0 <= length <= MAX_BODY:
+        if not 0 <= length <= (MAX_BODY if self.path == "/api/import_data" else SMALL_BODY):
             return self.refuse(413, "Envoi trop gros.")
         try:
             data = json.loads(self.rfile.read(length) or b"null")
@@ -301,16 +332,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.refuse(400, "Requête illisible.")
         if self.path == "/login":
             return self.login(data)
-        key = self.session()
-        if not key:
-            return self.reply(401, {"error": "Connexion requise."})
         if self.path == "/logout":
             with self.server.lock:
                 self.server.sessions.pop(key, None)
             return self.reply(200, {}, extra=[self.cookie("", 0)])
-        name = self.path.removeprefix("/api/")
-        if not self.path.startswith("/api/") or name not in ALLOWED or not isinstance(data, list):
-            return self.reply(404, {"error": "Fonction inconnue."})
+        if not isinstance(data, list):
+            return self.reply(400, {"error": "Arguments invalides."})
         try:
             result = getattr(self.server.api, name)(*data)
         except TypeError:
@@ -350,7 +377,7 @@ def make_server(bind: str, port: int, allow_hosts=(), cert=None, key=None) -> Se
     if cert:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(cert, key)
-        server.socket = ctx.wrap_socket(server.socket, server_side=True)
+        server.socket = ctx.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)  # voir Handler.setup
     return server
 
 
