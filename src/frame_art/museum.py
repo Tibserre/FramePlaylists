@@ -459,8 +459,11 @@ def fetch_public(url: str) -> bytes:
     """Image hébergée par un musée partenaire d'Europeana, donc sur un hôte qu'on ne connaît pas d'avance.
     Garde-fous : https seulement, jamais vers une adresse privée (y compris après redirection, suivie à la main,
     trois au plus), et taille bornée.
-    shortcut: le nom est résolu ici puis de nouveau par requests ; un DNS malveillant pourrait répondre différemment
-    entre les deux. À durcir (connexion à l'adresse vérifiée) si une source moins fiable qu'Europeana est ajoutée."""
+    Le nom est résolu ici puis de nouveau par requests : un DNS malveillant pourrait répondre une adresse privée la
+    seconde fois. Ce qui le neutralise : la connexion est en https avec vérification du certificat, et une machine du
+    réseau privé n'a pas le certificat du nom demandé ; la poignée de main échoue avant qu'aucune requête ne parte.
+    shortcut: l'adresse réellement jointe n'est pas revérifiée (urllib3 ne l'expose pas simplement) ; à faire si un
+    jour une source autorise le http ou désactive la vérification des certificats."""
     for _ in range(4):
         if not public_host(url):
             raise cli.Fail(cli.EXIT_CONFIG, "Adresse d'image refusée.")
