@@ -95,6 +95,7 @@ class MuseumTest(unittest.TestCase):
             RequestException = real.RequestException
             @staticmethod
             def get(url, params, headers, **kw):
+                assert url.startswith("https://api.europeana.eu/") and kw["allow_redirects"] is False  # la clé ne suit aucune redirection
                 calls.append((params, headers))
                 return type("R", (), {"raise_for_status": lambda self: None,
                                       "json": lambda self: {"success": True, "totalResults": 2, "items": [item, unsafe]}})()

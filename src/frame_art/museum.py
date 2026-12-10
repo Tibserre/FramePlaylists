@@ -209,7 +209,8 @@ def cached_json(method: str, url: str, payload: dict, headers: dict | None = Non
         pass
     # `headers` porte une clé d'API éventuelle : elle n'entre ni dans le nom du fichier de cache ni dans son contenu
     r = (requests.post(url, json=payload, headers=HEADERS, timeout=30) if method == "POST"
-         else requests.get(url, params=payload, headers={**HEADERS, **(headers or {})}, timeout=30))
+         else requests.get(url, params=payload, headers={**HEADERS, **(headers or {})}, timeout=30,
+                           allow_redirects=not headers))  # avec une clé : pas de redirection, elle ne part que chez le service
     r.raise_for_status()
     _api[key] = r.json()
     try:  # le cache est un confort : une erreur d'écriture ne doit pas faire échouer la recherche
