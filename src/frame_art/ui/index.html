@@ -854,7 +854,7 @@ function playlistCards(box, list, extra) {  // cartes de playlists : couverture,
     card.innerHTML = `<span class="cover"><img alt="" hidden>${p.id === state.active ? '<span class="live" title="Playlist actuellement sur la TV">TV</span>' : ""}</span><b translate="no"></b><small></small>`;
     card.querySelector("b").textContent = p.name;
     card.querySelector("small").textContent = p.count === 1 ? "1 photo" : `${p.count} photos`;
-    shotsOf(p.id).then((shots) => { if (shots[0]) Object.assign(card.querySelector("img"), { src: shots[0].src, hidden: false }); });
+    if (p.cover) Object.assign(card.querySelector("img"), { src: p.cover, hidden: false });
     card.onclick = () => open(p.id);
     return card;
   }), ...extra);
@@ -874,7 +874,7 @@ async function renderHomePage() {
   if (active) {  // ce que la télé montre : la dernière playlist envoyée
     const box = el("div", "tvbox"), name = el("strong", "", active.name), see = el("button", "", "Ouvrir la playlist"); name.translate = false; see.type = "button";
     box.innerHTML = '<div class="screen"><img alt="" hidden></div><div class="foot"></div>';
-    shotsOf(active.id).then((shots) => { if (shots[0]) Object.assign(box.querySelector("img"), { src: shots[0].src, hidden: false }); });
+    if (active.cover) Object.assign(box.querySelector("img"), { src: active.cover, hidden: false });
     box.onclick = see.onclick = () => open(active.id);
     words.append(el("small", "", "Sur la télé"), name, el("p", "", active.count === 1 ? "1 photo" : `${active.count} photos`), see); tv.append(box, words);
   } else {
@@ -1402,7 +1402,7 @@ async function renderPlan(note, fresh) {
     const card = el("button", ""), img = el("img", ""), name = el("b", ""), sw = el("span", "swatch");
     card.type = "button"; card.dataset.pid = p.id; card.draggable = true; card.translate = false; img.alt = ""; img.draggable = false;
     sw.style.setProperty("--c", COLORS[n % COLORS.length]); name.append(sw, p.name); card.append(img, name, el("small", "", p.count));
-    shotsOf(p.id).then((list) => { if (list[0]) img.src = list[0].src; });
+    if (p.cover) img.src = p.cover;
     card.onclick = () => { peek = p.id; preview(); };
     card.ondblclick = () => addPeriod(p.id, playDay, free(null, [playDay, 30, tracks - 1]) ? { lane: tracks - 1 } : { insert: 0 });
     card.ondragstart = (e) => { startDrag(e, p); card.classList.add("away"); };

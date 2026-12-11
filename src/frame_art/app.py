@@ -48,7 +48,12 @@ class Api:
     @safe
     def state(self):
         db = P.load()
-        return {"playlists": [{"id": p["id"], "name": p["name"], "count": len(p["photos"]),
+        def cover(p):  # la première photo, pour les cartes : sans ça l'interface chargeait toute la playlist
+            try:
+                return P.thumb(p["photos"][0])
+            except (IndexError, OSError, ValueError):
+                return ""
+        return {"playlists": [{"id": p["id"], "name": p["name"], "count": len(p["photos"]), "cover": cover(p),
                                "shuffle": p.get("shuffle", True), "interval": p.get("interval", 60)} for p in db["playlists"]],
                 "active": db.get("active"), "pushed_at": db.get("pushed_at"), "intervals": P.INTERVALS}
 

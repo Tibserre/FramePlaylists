@@ -5,6 +5,7 @@ La TV fait ensuite tourner la playlist seule (diaporama natif sur « Mes photos 
 from __future__ import annotations
 
 import base64
+import fcntl
 import hashlib
 import io
 import ipaddress
@@ -41,12 +42,25 @@ INTERVALS = [3, 15, 60, 180, 720, 1440, 10080]
 
 
 _LOCK = threading.RLock()  # l'UI appelle en parallèle : les écritures de playlists.json passent une par une
+_held = 0
 
 
 def locked(fn):
+    """Lire, modifier, écrire : un seul à la fois, dans ce programme (_LOCK) et entre programmes (verrou de
+    fichier) : l'app et le serveur lancés sur la même machine partagent la bibliothèque."""
     def wrapper(*a, **kw):
+        global _held
         with _LOCK:
-            return fn(*a, **kw)
+            if _held:  # appel imbriqué : le verrou de fichier est déjà pris, le reprendre bloquerait
+                return fn(*a, **kw)
+            LIB.mkdir(parents=True, exist_ok=True)
+            with open(LIB / "lock", "w") as f:
+                fcntl.flock(f, fcntl.LOCK_EX)
+                _held = 1
+                try:
+                    return fn(*a, **kw)
+                finally:
+                    _held = 0
     wrapper.__name__ = fn.__name__
     return wrapper
 
@@ -64,13 +78,17 @@ def check_sha(sha: str) -> str:
 def load() -> dict:
     try:
         return json.loads(DB.read_text(encoding="utf-8"))
-    except (FileNotFoundError, json.JSONDecodeError):
+    except FileNotFoundError:
         return {"playlists": [], "active": None, "pushed_at": None}
+    except ValueError:
+        # surtout pas « aucune playlist » : l'écriture suivante viderait la bibliothèque et le nettoyage ses photos
+        raise cli.Fail(cli.EXIT_CONFIG, f"Le fichier des playlists est illisible : {DB}. Rien n'a été modifié ; "
+                       "répare-le ou remets une sauvegarde.")
 
 
 def save(db: dict) -> None:
     LIB.mkdir(parents=True, exist_ok=True)
-    tmp = DB.with_suffix(".tmp")
+    tmp = DB.with_suffix(f".{os.getpid()}.tmp")
     tmp.write_text(json.dumps(db, indent=2, ensure_ascii=False), encoding="utf-8")
     tmp.replace(DB)
 
@@ -246,6 +264,7 @@ def tv_use(host: str) -> dict:
     return {"host": host, "name": cli.tv_name(info), "paired": cli.TOKEN.exists()}
 
 
+@locked
 def tv_forget() -> dict:
     """Oublie la TV connectée (autorisation et suivi de ses images) pour en connecter une autre.
     Rien n'est supprimé sur la TV ni dans la bibliothèque."""
@@ -287,8 +306,7 @@ def push(pid: str, allow_delete_foreign: bool, progress=lambda **kw: None, *, sh
     Retourne {"needs_confirm": [...]} sans rien modifier si des photos non gérées par l'app
     devraient être supprimées et que l'utilisateur ne l'a pas encore accepté.
     """
-    db = load()
-    pl = get(db, pid)
+    pl = get(load(), pid)
     if not pl["photos"]:
         raise cli.Fail(cli.EXIT_CONFIG, "La playlist est vide.")
     # progress(step=…, done=…, total=…, sha=…) : étapes connect, scan, upload, clean, slideshow
@@ -297,7 +315,10 @@ def push(pid: str, allow_delete_foreign: bool, progress=lambda **kw: None, *, sh
     progress(step="scan")
     m = cli.load_manifest()
     on_tv = [i["content_id"] for i in cli.retry(lambda: art.available(cli.MY_PHOTOS), "liste des images")]
-    managed = {v["content_id"] for v in m["images"].values()}
+    # à nous : ce que les playlists ont envoyé, et les photos de celle-ci. Les images de `frame-art sync`
+    # comptent comme étrangères : jamais retirées sans accord.
+    managed = {v["content_id"] for sha, v in m["images"].items()
+               if str(v.get("file", "")).startswith("playlist:") or sha in pl["photos"]}
     foreign = [c for c in on_tv if c not in managed]
     if foreign and not allow_delete_foreign:
         return {"needs_confirm": foreign}
@@ -306,15 +327,27 @@ def push(pid: str, allow_delete_foreign: bool, progress=lambda **kw: None, *, sh
     have = {sha: m["images"][sha]["content_id"] for sha in pl["photos"]
             if sha in m["images"] and m["images"][sha]["content_id"] in on_tv}
     missing = [sha for sha in dict.fromkeys(pl["photos"]) if sha not in have]
+    attempts = 0
+
+    def send(data):
+        nonlocal attempts
+        attempts += 1
+        return art.upload(data, file_type="jpg", matte="none", portrait_matte="none")
     for n, sha in enumerate(missing):
         progress(step="upload", done=n, total=len(missing), sha=sha)
         data = (PHOTOS / f"{sha}.jpg").read_bytes()
-        cid = cli.retry(lambda: art.upload(data, file_type="jpg", matte="none", portrait_matte="none"),
-                        "upload", tries=4)
+        cid = cli.retry(lambda: send(data), "upload", tries=4)
         m["images"][sha] = {"content_id": cid, "file": f"playlist:{pl['name']}", "uploaded": time.strftime("%Y-%m-%dT%H:%M:%S")}
         cli.save_manifest(m)  # une coupure en cours d'envoi ne fait rien ré-uploader
         have[sha] = cid
     progress(step="upload", done=len(missing), total=len(missing))
+    if attempts > len(missing):
+        # Un envoi a été réessayé : la TV a pu garder la photo du premier essai, dont la réponse s'est perdue.
+        # Ces copies apparues pendant l'envoi partent au nettoyage ; sinon elles passeraient pour des photos
+        # étrangères et bloqueraient la programmation.
+        # shortcut: une photo ajoutée depuis le téléphone pendant ces mêmes minutes partirait aussi.
+        now = [i["content_id"] for i in cli.retry(lambda: art.available(cli.MY_PHOTOS), "liste des images")]
+        on_tv += [c for c in now if c not in on_tv and c not in have.values()]
     cids, uploads = [have[sha] for sha in pl["photos"]], len(missing)
 
     stale = [c for c in on_tv if c not in cids]
@@ -329,12 +362,19 @@ def push(pid: str, allow_delete_foreign: bool, progress=lambda **kw: None, *, sh
     interval = pl["interval"] if interval is None else interval
     s = start_slideshow(art, cids, interval, shuffle)
 
-    db["active"], db["pushed_at"] = pid, time.strftime("%Y-%m-%d %H:%M")
-    save(db)
+    mark_active(pid)
     want = "shuffleslideshow" if shuffle else "slideshow"
     return {"uploads": uploads, "removed": len(stale), "count": len(cids), "seconds": round(time.time() - t0, 1),
             "slideshow": {"value": s.get("value"), "type": s.get("type")},
             "mismatch": s.get("type") != want or s.get("value") != str(interval)}
+
+
+@locked
+def mark_active(pid: str) -> None:
+    """Relit le fichier avant d'écrire : l'envoi a duré des minutes, des playlists ont pu changer entre-temps."""
+    db = load()
+    db["active"], db["pushed_at"] = pid, time.strftime("%Y-%m-%d %H:%M")
+    save(db)
 
 
 def start_slideshow(art, cids: list[str], interval: int, shuffle: bool) -> dict:

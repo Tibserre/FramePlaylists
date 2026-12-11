@@ -333,7 +333,8 @@ def to_jpeg(path: Path) -> bytes:
     """JPEG tel quel s'il tient en 4K, sinon conversion/redimensionnement Pillow."""
     raw = path.read_bytes()
     with Image.open(io.BytesIO(raw)) as im:
-        if im.format == "JPEG" and im.width <= MAX_W and im.height <= MAX_H:
+        # 0x0112 : rotation EXIF. Gardée telle quelle, la photo serait couchée là où la note n'est pas lue (vignettes).
+        if im.format == "JPEG" and im.width <= MAX_W and im.height <= MAX_H and im.getexif().get(0x0112, 1) == 1:
             return raw
         im = ImageOps.exif_transpose(im).convert("RGB")
         im.thumbnail((MAX_W, MAX_H), Image.LANCZOS)
@@ -443,7 +444,8 @@ def cmd_sync(args, cfg_path: Path) -> int:
 
     if args.prune:
         keep = set(period_cids)
-        mine = {v["content_id"]: k for k, v in m["images"].items()}
+        # les photos envoyées par les playlists de l'app ne sont pas à nous
+        mine = {v["content_id"]: k for k, v in m["images"].items() if not str(v.get("file", "")).startswith("playlist:")}
         stale = sorted(c for c in on_tv if c in mine and c not in keep)
         for c in stale:
             if args.dry_run:

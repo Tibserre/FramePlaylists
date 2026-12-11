@@ -45,6 +45,15 @@ class JpegTest(unittest.TestCase):
         p = self._save((800, 600), "JPEG")
         self.assertEqual(cli.to_jpeg(p), p.read_bytes())
 
+    def test_rotated_jpeg_is_straightened(self):
+        p = Path(tempfile.mkdtemp()) / "r.jpg"
+        im = Image.new("RGB", (800, 400), (10, 20, 30))
+        exif = im.getexif()
+        exif[0x0112] = 6  # « à tourner d'un quart de tour »
+        im.save(p, "JPEG", exif=exif)
+        out = Image.open(io.BytesIO(cli.to_jpeg(p)))
+        self.assertEqual((out.size, out.getexif().get(0x0112, 1)), ((400, 800), 1))
+
     def test_png_converted_and_big_resized(self):
         for p in (self._save((800, 600), "PNG"), self._save((6000, 4000), "JPEG")):
             im = Image.open(io.BytesIO(cli.to_jpeg(p)))

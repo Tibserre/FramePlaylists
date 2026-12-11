@@ -25,6 +25,27 @@ def img(color, fmt="JPEG"):
 
 
 class PlaylistTest(unittest.TestCase):
+    def test_unreadable_file_is_never_read_as_an_empty_library(self):
+        pl = P.create("à garder")
+        self.addCleanup(P.delete, pl["id"])
+        good = P.DB.read_bytes()
+        try:
+            P.DB.write_text("{ abîmé", encoding="utf-8")
+            with self.assertRaisesRegex(P.cli.Fail, "illisible"):
+                P.create("autre")  # sinon : bibliothèque réécrite vide, puis photos effacées au nettoyage
+            self.assertEqual(P.DB.read_text(encoding="utf-8"), "{ abîmé")
+        finally:
+            P.DB.write_bytes(good)
+        self.assertIn(pl["id"], [p["id"] for p in P.load()["playlists"]])
+
+    def test_cards_get_their_cover_without_loading_the_playlist(self):
+        from frame_art import app
+        pl, empty = P.add_photos(P.create("couverture")["id"], [img((7, 7, 70))])[0], P.create("vide")
+        self.addCleanup(P.delete, pl["id"])
+        self.addCleanup(P.delete, empty["id"])
+        covers = {p["id"]: p["cover"] for p in app.Api().state()["playlists"]}
+        self.assertEqual((covers[pl["id"]], covers[empty["id"]]), (P.thumb(pl["photos"][0]), ""))
+
     def test_dedupe_and_gc(self):
         pl = P.create("t")
         a, b = img((1, 2, 3)), img((9, 9, 9), "PNG")
@@ -160,6 +181,47 @@ class PushTest(unittest.TestCase):
         self.assertEqual(seen[3], {"step": "upload", "done": 1, "total": 2, "sha": pl["photos"][1]})
         r = P.push(pl["id"], False)  # second envoi : rien à faire
         self.assertEqual((r["uploads"], r["removed"]), (0, 0))
+
+    def test_changes_made_during_a_push_are_kept(self):
+        pl = P.add_photos(P.create("avant")["id"], [img((30, 0, 0))])[0]
+        self.addCleanup(lambda: [P.delete(i) for i in (pl["id"], self.other)])
+        upload = self.tv.upload
+
+        def slow(data, **kw):  # l'envoi dure des minutes : pendant ce temps, on renomme et on crée
+            P.update(pl["id"], name="renommée")
+            self.other = P.create("créée pendant l'envoi")["id"]
+            return upload(data, **kw)
+        self.tv.upload = slow
+        P.push(pl["id"], True)
+        db = P.load()
+        self.assertEqual(P.get(db, pl["id"])["name"], "renommée")
+        self.assertTrue(P.get(db, self.other))
+        self.assertEqual(db["active"], pl["id"])
+
+    def test_photos_sent_by_frame_art_sync_are_not_removed_without_consent(self):
+        pl = P.add_photos(P.create("o")["id"], [img((0, 0, 40))])[0]
+        self.addCleanup(P.delete, pl["id"])
+        self.tv.photos = ["SYNC1"]
+        self.manifest["images"]["f" * 64] = {"content_id": "SYNC1", "file": "/photos/noel.jpg"}
+        self.assertEqual(P.push(pl["id"], False), {"needs_confirm": ["SYNC1"]})
+        self.assertEqual(self.tv.photos, ["SYNC1"])
+
+    def test_a_retried_upload_leaves_no_copy_on_the_tv(self):
+        pl = P.add_photos(P.create("r")["id"], [img((0, 50, 50))])[0]
+        self.addCleanup(P.delete, pl["id"])
+        self.tv.photos = []
+        upload, calls = self.tv.upload, []
+
+        def lost_answer(data, **kw):  # la TV garde la photo, mais sa première réponse se perd
+            cid = upload(data, **kw)
+            calls.append(cid)
+            if len(calls) == 1:
+                raise OSError("timeout")
+            return cid
+        self.tv.upload = lost_answer
+        P.push(pl["id"], False)
+        self.assertEqual(self.tv.photos, [calls[1]])  # sinon la copie passerait pour une photo étrangère
+        self.assertEqual(P.push(pl["id"], False)["uploads"], 0)
 
     def test_pair_steps_and_friendly_errors(self):
         real = P.cli.check_reachable
