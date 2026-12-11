@@ -1,14 +1,14 @@
 # Frame Playlists
 
-**Ta Samsung The Frame mérite mieux qu'une photo qui ne change jamais.**
+**Ta Samsung The Frame ne garde qu'un seul diaporama. Frame Playlists lui en donne autant que tu veux.**
 
-Frame Playlists en fait une galerie vivante : tes photos, ou des tableaux de grands musées, rangés en playlists et envoyés sur la télé en un clic. Elle les fait ensuite défiler toute seule, Mac éteint. Gratuit, open source, sans compte, sans abonnement Art Store.
+Prépare plusieurs playlists (Noël, l'été, les impressionnistes, les photos de famille) avec tes photos ou des tableaux de grands musées, et passe de l'une à l'autre en un clic. Tu peux même les programmer sur l'année : la télé change alors de décor toute seule. Gratuit, open source, sans compte, sans abonnement Art Store.
 
 ![L'accueil de Frame Playlists](docs/accueil.png)
 
 ## Pourquoi tu vas l'aimer
 
-- **Une ambiance par playlist.** Noël, l'été, les impressionnistes, les photos de famille : tu prépares tes playlists une fois, tu changes de décor en un clic.
+- **Plusieurs playlists, pas une seule.** La télé ne connaît qu'un diaporama à la fois ; ici tu en prépares autant que tu veux, une fois pour toutes, et tu changes de décor en un clic.
 - **Des milliers de tableaux gratuits.** Explorer fouille les collections du domaine public de l'Art Institute of Chicago, de la National Gallery of Art de Washington et du Cleveland Museum of Art. Monet, Van Gogh, Hokusai : tu cherches un artiste, ou tu te laisses guider par style, époque et sujet.
 - **Tes photos, sans préparation.** Glisse-les depuis Photos ou le Finder. Les photos d'iPhone (HEIC) sont converties toutes seules, au bon format pour la télé.
 - **Tu vois tout d'un coup d'œil.** L'accueil montre ce qui passe sur la télé et tes playlists ; chaque playlist a sa couverture.
