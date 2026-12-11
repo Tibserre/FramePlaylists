@@ -3,6 +3,8 @@ name: Tests
 on:
   push:
     branches: [main]
+    # le commit « Version X » d'une publication ne touche que le flux de mise à jour : rien à retester
+    paths-ignore: [appcast.xml]
   pull_request:
 
 permissions:
