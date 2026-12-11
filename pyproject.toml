@@ -1,7 +1,7 @@
 [project]
 name = "frame-art"
-version = "1.6.4"
-description = "Gestion des images du mode Art de Samsung The Frame par périodes"
+version = "1.6.5"
+description = "Playlists de photos et de tableaux pour le mode Art de Samsung The Frame"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

@@ -1,7 +1,7 @@
 .venv/
 __pycache__/
 *.pyc
-# config et images perso (copier frame.example.toml)
+# config et images perso de l'ancien mode par périodes (retiré)
 frame.toml
 images/
 # le token vit dans ~/.config/frame-art/, jamais ici

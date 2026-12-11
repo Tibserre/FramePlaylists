@@ -1,9 +1,7 @@
-"""frame-art : gère les images du mode Art d'une Samsung The Frame par périodes."""
+"""frame-art : diagnostic, appairage et mode serveur de Frame Playlists pour une Samsung The Frame."""
 from __future__ import annotations
 
 import argparse
-import datetime as dt
-import hashlib
 import io
 import json
 import os
@@ -13,7 +11,6 @@ import socket
 import subprocess
 import sys
 import time
-import tomllib
 import urllib.request
 import warnings
 from pathlib import Path
@@ -28,7 +25,6 @@ STATE_DIR = Path(os.environ.get("FRAME_ART_HOME", "~/.config/frame-art")).expand
 TOKEN = STATE_DIR / "token"
 MANIFEST = STATE_DIR / "manifest.json"
 MY_PHOTOS = "MY-C0002"
-IMG_EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".tif", ".tiff", ".bmp", ".gif"}
 MAX_W, MAX_H = 3840, 2160  # dalle 4K : au-delà, la TV redimensionne de toute façon
 CLIENT_NAME = "FrameArt"
 
@@ -257,41 +253,6 @@ def connect(host: str):
 
 # ---------------------------------------------------------------- config / manifeste
 
-def load_config(path: Path) -> dict:
-    try:
-        cfg = tomllib.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        raise Fail(EXIT_CONFIG, f"Config introuvable : {path}")
-    except tomllib.TOMLDecodeError as e:
-        raise Fail(EXIT_CONFIG, f"Config invalide : {e}")
-    base = path.parent
-    periods = []
-    for p in cfg.get("period", []):
-        try:
-            periods.append({**p, "from": dt.date.fromisoformat(str(p["from"])),
-                            "to": dt.date.fromisoformat(str(p["to"])), "folder": base / p["folder"]})
-        except (KeyError, ValueError) as e:
-            raise Fail(EXIT_CONFIG, f"Période invalide {p.get('name', '?')} : {e}")
-    if "default" not in cfg:
-        raise Fail(EXIT_CONFIG, "Section [default] manquante (période de repli).")
-    default = {"name": "default", **cfg["default"], "folder": base / cfg["default"]["folder"]}
-    for p in periods + [default]:
-        if p.get("mode", "rotate") not in ("fixed", "rotate"):
-            raise Fail(EXIT_CONFIG, f"mode doit valoir fixed ou rotate (période {p['name']})")
-    return {"periods": periods, "default": default, "host": cfg.get("host")}
-
-
-def today() -> dt.date:
-    return dt.date.fromisoformat(os.environ["FRAME_ART_DATE"]) if os.environ.get("FRAME_ART_DATE") else dt.date.today()
-
-
-def active_period(cfg: dict, today: dt.date) -> dict:
-    for p in cfg["periods"]:
-        if p["from"] <= today <= p["to"]:
-            return p
-    return cfg["default"]
-
-
 def load_manifest() -> dict:
     try:
         return json.loads(MANIFEST.read_text(encoding="utf-8"))
@@ -315,20 +276,6 @@ def save_manifest(m: dict) -> None:
     tmp.replace(MANIFEST)  # écriture atomique
 
 
-def period_files(period: dict) -> list[Path]:
-    folder = period["folder"]
-    if not folder.is_dir():
-        raise Fail(EXIT_CONFIG, f"Dossier introuvable pour la période {period['name']} : {folder}")
-    files = sorted(f for f in folder.iterdir() if f.suffix.lower() in IMG_EXT)
-    if not files:
-        raise Fail(EXIT_CONFIG, f"Aucune image dans {folder}")
-    return files
-
-
-def sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
 def to_jpeg(path: Path) -> bytes:
     """JPEG tel quel s'il tient en 4K, sinon conversion/redimensionnement Pillow."""
     raw = path.read_bytes()
@@ -345,17 +292,7 @@ def to_jpeg(path: Path) -> bytes:
 
 # ---------------------------------------------------------------- commandes
 
-def select(art, cid: str) -> None:
-    """Sur The Frame 2025 (constaté) : select_image coupe le diaporama, et le réactiver
-    ré-affiche l'image où le diaporama s'était arrêté. On ne le rétablit donc pas :
-    frame-art pilote l'affichage (rotate via launchd)."""
-    s = retry(art.get_slideshow_status, "état du diaporama")
-    retry(lambda: art.select_image(cid, show=True), "sélection")
-    if s.get("value") not in (None, "", "off", "0"):
-        log(f"  diaporama TV désactivé par la sélection (était : {s['value']} min, {s.get('category_id')})")
-
-
-def cmd_doctor(args, cfg_path: Path) -> int:
+def cmd_doctor(args) -> int:
     host = resolve_host(args)
     log(f"Hôte            : {host}")
     info = check_reachable(host)
@@ -382,146 +319,22 @@ def cmd_doctor(args, cfg_path: Path) -> int:
         log(f"Diaporama       : {'actif' if on else 'désactivé'} ({s.get('type')}, {s.get('value')} min, {s.get('category_id')})")
     except exceptions.UnauthorizedError:
         raise Fail(EXIT_UNAUTHORIZED, f"Token refusé par la TV. Supprime {TOKEN} puis `frame-art pair`.")
-    if cfg_path.exists():
-        cfg = load_config(cfg_path)
-        log(f"Période active  : {active_period(cfg, today())['name']}")
     return 0
 
 
-def cmd_pair(args, cfg_path: Path) -> int:
+def cmd_pair(args) -> int:
     host = resolve_host(args)
     check_identity(check_reachable(host))
     pair(host)
     return 0
 
 
-def plan(cfg_path: Path):
-    cfg = load_config(cfg_path)
-    period = active_period(cfg, today())
-    entries = [(f, sha256(f)) for f in period_files(period)]
-    return period, entries
-
-
-def cmd_sync(args, cfg_path: Path) -> int:
-    period, entries = plan(cfg_path)
-    host = resolve_host(args)
-    art = connect(host)
-    m = load_manifest()
-    on_tv = {i["content_id"] for i in retry(art.available, "liste des images")}
-    log(f"Période active : {period['name']} ({period.get('mode', 'rotate')}, {len(entries)} images, {period['folder']})")
-
-    cids, uploads = [], 0
-    for f, h in entries:
-        known = m["images"].get(h)
-        if known and known["content_id"] in on_tv:
-            log(f"  = {f.name} déjà sur la TV ({known['content_id']})")
-            cids.append(known["content_id"])
-            continue
-        if args.dry_run:
-            log(f"  + {f.name} serait uploadée")
-            cids.append(None)
-            continue
-        data = to_jpeg(f)
-        t = time.time()
-        cid = retry(lambda: art.upload(data, file_type="jpg", matte="none", portrait_matte="none"),
-                    f"upload {f.name}", tries=4)
-        uploads += 1
-        log(f"  + {f.name} uploadée → {cid} ({len(data) // 1024} Kio, {time.time() - t:.1f}s)")
-        m["images"][h] = {"content_id": cid, "file": str(f), "uploaded": dt.datetime.now().isoformat(timespec="seconds")}
-        save_manifest(m)  # sauvegarde à chaque upload : une coupure ne fait rien réuploader
-        cids.append(cid)
-
-    period_cids = [c for c in cids if c]
-    current = retry(art.get_current, "image courante").get("content_id")
-    if current in period_cids:
-        log(f"Image affichée {current} appartient déjà à la période : pas de re-sélection.")
-    elif args.dry_run:
-        log(f"Sélectionnerait la première image de la période (affichée actuellement : {current}).")
-    else:
-        select(art, cids[0])
-        log(f"Sélection de {cids[0]} ({entries[0][0].name}).")
-    m.setdefault("selected", {})["period"] = period["name"]
-
-    if args.prune:
-        keep = set(period_cids)
-        # les photos envoyées par les playlists de l'app ne sont pas à nous
-        mine = {v["content_id"]: k for k, v in m["images"].items() if not str(v.get("file", "")).startswith("playlist:")}
-        stale = sorted(c for c in on_tv if c in mine and c not in keep)
-        for c in stale:
-            if args.dry_run:
-                log(f"  - {c} serait supprimée (hors période)")
-            else:
-                retry(lambda: art.delete(c), f"suppression {c}")
-                m["images"].pop(mine[c], None)
-                log(f"  - {c} supprimée (hors période)")
-        if not stale:
-            log("Prune : rien à supprimer.")
-    if not args.dry_run:
-        save_manifest(m)
-    log(f"Terminé : {uploads} upload(s){' (dry-run)' if args.dry_run else ''}.")
-    return 0
-
-
-def cmd_rotate(args, cfg_path: Path) -> int:
-    period, entries = plan(cfg_path)
-    if period.get("mode", "rotate") == "fixed":
-        log(f"Période {period['name']} en mode fixed : rien à faire.")
-        return 0
-    m = load_manifest()
-    cids = [m["images"][h]["content_id"] for _, h in entries if h in m["images"]]
-    if not cids:
-        raise Fail(EXIT_CONFIG, "Aucune image de la période sur la TV : lance `frame-art sync` d'abord.")
-    art = connect(resolve_host(args))
-    current = retry(art.get_current, "image courante").get("content_id")
-    nxt = cids[(cids.index(current) + 1) % len(cids)] if current in cids else cids[0]
-    if nxt == current:
-        log(f"Une seule image dans la période ({current}) : rien à changer.")
-        return 0
-    select(art, nxt)
-    log(f"Rotation : {current} → {nxt}")
-    return 0
-
-
-def cmd_list(args, cfg_path: Path) -> int:
-    cfg = load_config(cfg_path)
-    day = today()
-    active = active_period(cfg, day)
-    art = connect(resolve_host(args))
-    items = {i["content_id"]: i for i in retry(art.available, "liste des images")}
-    current = art.get_current().get("content_id")
-    m = load_manifest()
-    by_hash = m["images"]
-    log(f"{'':2}{'content_id':<11}{'période':<16}{'fichier'}")
-    shown = set()
-    for p in cfg["periods"] + [cfg["default"]]:
-        if not p["folder"].is_dir():
-            continue
-        for f in sorted(x for x in p["folder"].iterdir() if x.suffix.lower() in IMG_EXT):
-            rec = by_hash.get(sha256(f))
-            cid = rec["content_id"] if rec and rec["content_id"] in items else "—"
-            mark = "▶ " if cid == current else "  "
-            tag = p["name"] + (" *" if p is active else "")
-            log(f"{mark}{cid:<11}{tag:<16}{f.name}")
-            shown.add(cid)
-    others = [c for c, i in items.items() if c not in shown and i.get("category_id") == MY_PHOTOS]
-    log(f"(* = période active. Autres images dans Mes photos, non gérées : {len(others)}"
-        + (f", dont l'affichée {current}" if current in others else "") + ")")
-    return 0
-
-
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="frame-art", description=__doc__)
     ap.add_argument("--host", help="IP de la TV (sinon FRAME_HOST, découverte SSDP, puis dernier hôte connu)")
-    ap.add_argument("--config", default="frame.toml", help="chemin de frame.toml (défaut : ./frame.toml)")
-    ap.add_argument("--date", help="simule une autre date du jour (AAAA-MM-JJ) pour tester les périodes")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("doctor", help="diagnostic : IP, API Art, mode Art, firmware, nombre d'images")
     sub.add_parser("pair", help="appairage (demande d'autorisation sur la TV)")
-    s = sub.add_parser("sync", help="rend la TV conforme à la période active")
-    s.add_argument("--dry-run", action="store_true")
-    s.add_argument("--prune", action="store_true", help="supprime les images uploadées par frame-art hors période")
-    sub.add_parser("rotate", help="affiche l'image suivante de la période")
-    sub.add_parser("list", help="images, content_id, période")
     s = sub.add_parser("serve", help="mode serveur : l'interface sur le réseau local, protégée par mot de passe")
     s.add_argument("--bind", help="adresse IP locale d'écoute (défaut : celle de cette machine sur le réseau)")
     s.add_argument("--port", type=int, default=8765)
@@ -530,20 +343,11 @@ def main(argv=None) -> int:
     s.add_argument("--allow-host", action="append", help="nom supplémentaire sous lequel le serveur est joint (ex. frame.maison)")
     s.add_argument("--reset-password", action="store_true", help="génère un nouveau mot de passe")
     args = ap.parse_args(argv)
-    if args.date:
-        os.environ["FRAME_ART_DATE"] = args.date
-    cfg_path = Path(args.config).expanduser().resolve()
-    if not args.host and cfg_path.exists():
-        try:
-            args.host = tomllib.loads(cfg_path.read_text(encoding="utf-8")).get("host") or None
-        except tomllib.TOMLDecodeError:
-            pass
     try:
         if args.cmd == "serve":
             from frame_art import server  # import tardif : le serveur n'est pas chargé pour les autres commandes
             return server.serve(args)
-        return {"doctor": cmd_doctor, "pair": cmd_pair, "sync": cmd_sync,
-                "rotate": cmd_rotate, "list": cmd_list}[args.cmd](args, cfg_path)
+        return {"doctor": cmd_doctor, "pair": cmd_pair}[args.cmd](args)
     except Fail as e:
         print(f"Erreur : {e}", file=sys.stderr)
         return e.code

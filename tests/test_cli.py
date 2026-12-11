@@ -1,4 +1,4 @@
-import datetime as dt
+import contextlib
 import io
 import os
 import tempfile
@@ -11,28 +11,6 @@ os.environ.setdefault("FRAME_ART_HOME", tempfile.mkdtemp())  # avant tout import
 from frame_art import cli  # noqa: E402
 
 assert ".config/frame-art" not in str(cli.STATE_DIR)
-
-
-class PeriodTest(unittest.TestCase):
-    def setUp(self):
-        self.dir = Path(tempfile.mkdtemp())
-        (self.dir / "frame.toml").write_text(
-            '[default]\nfolder = "d"\nmode = "fixed"\n'
-            '[[period]]\nname = "noel"\nfrom = 2026-12-01\nto = 2026-12-31\nfolder = "n"\nmode = "rotate"\n'
-        )
-        self.cfg = cli.load_config(self.dir / "frame.toml")
-
-    def test_active_period_bounds_inclusive(self):
-        self.assertEqual(cli.active_period(self.cfg, dt.date(2026, 12, 1))["name"], "noel")
-        self.assertEqual(cli.active_period(self.cfg, dt.date(2026, 12, 31))["name"], "noel")
-
-    def test_default_fallback(self):
-        self.assertEqual(cli.active_period(self.cfg, dt.date(2027, 1, 1))["name"], "default")
-
-    def test_bad_mode_rejected(self):
-        (self.dir / "bad.toml").write_text('[default]\nfolder = "d"\nmode = "shuffle"\n')
-        with self.assertRaises(cli.Fail):
-            cli.load_config(self.dir / "bad.toml")
 
 
 class JpegTest(unittest.TestCase):
@@ -60,6 +38,13 @@ class JpegTest(unittest.TestCase):
             self.assertEqual(im.format, "JPEG")
             self.assertLessEqual(im.width, cli.MAX_W)
             self.assertLessEqual(im.height, cli.MAX_H)
+
+
+class CommandsTest(unittest.TestCase):
+    def test_only_doctor_pair_and_serve_remain(self):
+        for gone in ("sync", "rotate", "list"):  # l'ancien mode par périodes est retiré
+            with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+                cli.main([gone])
 
 
 class IdentityTest(unittest.TestCase):

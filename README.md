@@ -61,6 +61,6 @@ Il faut un Mac Apple Silicon sous macOS 13 ou plus récent. L'app se met ensuite
 
 ## Pour aller plus loin
 
-Développement, publication d'une version, CLI `frame-art` (changer d'images par périodes) et limites constatées sur la TV : voir [docs/TECHNIQUE.md](docs/TECHNIQUE.md).
+Développement, publication d'une version, CLI `frame-art` et limites constatées sur la TV : voir [docs/TECHNIQUE.md](docs/TECHNIQUE.md).
 
 Licence [MIT](LICENSE). Les tableaux proposés sont dans le domaine public (CC0), d'après les musées qui les publient.

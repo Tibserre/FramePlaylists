@@ -315,8 +315,8 @@ def push(pid: str, allow_delete_foreign: bool, progress=lambda **kw: None, *, sh
     progress(step="scan")
     m = cli.load_manifest()
     on_tv = [i["content_id"] for i in cli.retry(lambda: art.available(cli.MY_PHOTOS), "liste des images")]
-    # à nous : ce que les playlists ont envoyé, et les photos de celle-ci. Les images de `frame-art sync`
-    # comptent comme étrangères : jamais retirées sans accord.
+    # à nous : ce que les playlists ont envoyé, et les photos de celle-ci. Les images de l'ancien mode
+    # par périodes (`frame-art sync`, retiré) comptent comme étrangères : jamais retirées sans accord.
     managed = {v["content_id"] for sha, v in m["images"].items()
                if str(v.get("file", "")).startswith("playlist:") or sha in pl["photos"]}
     foreign = [c for c in on_tv if c not in managed]

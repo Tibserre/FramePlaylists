@@ -29,71 +29,43 @@ Le script vérifie d'abord si les données de la National Gallery of Art ont cha
 mise à jour acceptée par les apps installées), met à jour `appcast.xml`, fabrique le `.pkg`,
 pousse le tag et crée la release GitHub avec le `.zip` et le `.pkg`.
 
-## Installation (CLI)
+## Ligne de commande
 
 ```bash
-uv sync                          # Python 3.12 + samsungtvws + Pillow
-cp frame.example.toml frame.toml # puis adapter les périodes et dossiers
-uv run frame-art doctor
-uv run frame-art pair            # une seule fois, devant la TV : accepter « FrameArt »
+uv sync                  # Python 3.12 + samsungtvws + Pillow
+uv run frame-art doctor  # diagnostic
+uv run frame-art pair    # une seule fois, devant la TV : accepter « FrameArt »
 ```
+
+| Commande | Rôle |
+|---|---|
+| `frame-art doctor` | IP, modèle, firmware, token, API Art, mode Art, nombre d'images, diaporama. Fonctionne sans appairage. |
+| `frame-art pair` | Appairage : demande d'autorisation sur la TV, puis enregistrement du token. |
+| `frame-art serve` | Mode serveur : voir [SERVEUR.md](SERVEUR.md). |
+
+Option globale : `--host IP`. Hôte : `--host` > `FRAME_HOST` > dernier hôte connu > découverte SSDP puis mDNS.
 
 Le token est stocké dans `~/.config/frame-art/token` (chmod 600, hors du dépôt), avec le
 manifeste `~/.config/frame-art/manifest.json` (SHA-256 → `content_id`, dernier hôte connu).
 
-## Configuration (`frame.toml`)
-
-```toml
-# host = "192.168.1.14"   # optionnel
-
-[default]                 # repli quand aucune période ne contient la date du jour
-folder = "images/default"
-mode = "fixed"            # fixed : 1re image affichée ; rotate : `frame-art rotate` fait défiler
-
-[[period]]
-name = "noel"
-from = 2026-12-01         # bornes incluses
-to = 2026-12-31
-folder = "images/noel"    # relatif au fichier de config ; images triées par nom
-mode = "rotate"
-```
-
-Formats acceptés en entrée : jpg, png, webp, heic, tiff, bmp, gif. Tout est envoyé en JPEG ;
-un fichier qui n'est pas un JPEG ou qui dépasse 3840×2160 est converti et réduit avec Pillow.
-
-## Commandes
-
-| Commande | Rôle |
-|---|---|
-| `frame-art sync [--dry-run] [--prune]` | Uploade les images manquantes de la période active, puis sélectionne la première si l'image affichée n'appartient pas à la période. `--prune` supprime de la TV les images **uploadées par frame-art** hors période. Les autres photos de la TV ne sont jamais touchées. |
-| `frame-art rotate` | Affiche l'image suivante de la période (cyclique). Sans effet en mode `fixed`. |
-| `frame-art list` | Images de toutes les périodes : `content_id`, période (`*` = active), `▶` = affichée. |
-| `frame-art doctor` | IP, modèle, firmware, token, API Art, mode Art, nombre d'images, diaporama, période active. Fonctionne sans appairage. |
-| `frame-art pair` | Appairage : demande d'autorisation sur la TV, puis enregistrement du token. |
-
-Options globales : `--host IP`, `--config chemin`, `--date AAAA-MM-JJ` (simule une date pour tester une période).
-
-Hôte : `--host` > `FRAME_HOST` > `host` dans frame.toml > dernier hôte connu > découverte SSDP puis mDNS.
-
 Codes de sortie : `0` OK, `2` config, `3` TV injoignable ou en veille, `4` token absent, refusé ou corrompu,
 `5` API en erreur après back-off (3 essais à 2 s puis 4 s ; 4 essais pour un upload).
 
-Idempotence : un fichier déjà uploadé (même SHA-256, `content_id` toujours présent sur la TV)
-n'est pas renvoyé, et rien n'est re-sélectionné si l'image affichée appartient déjà à la période.
-Une image supprimée à la main sur la TV est ré-uploadée au sync suivant.
+L'ancien mode par périodes (`frame.toml`, `frame-art sync`, `rotate`, `list`, tâches launchd) a été retiré en
+1.6.5 : les playlists et la Programmation du mode serveur le remplacent. Les images qu'il avait envoyées sur
+la TV ne sont jamais retirées sans accord.
 
 ## Constats réels (The Frame 2025, API Art 6.0.0.0)
 
-**Hypothèse « le diaporama de Ma collection suffit » : vraie en principe, inutilisable en pratique sans supprimer de photos.**
-- Le diaporama (`shuffleslideshow`, durée en minutes) tourne sur **toute** une catégorie
-  (`MY-C0002` = Mes photos). Pour qu'il ne montre que la période, il faudrait retirer toutes les
-  autres photos de la TV, ce que frame-art ne fait pas.
+**Le diaporama de la TV tourne sur toute une catégorie**
+- Le diaporama (`shuffleslideshow`, durée en minutes) tourne sur **toute** la catégorie
+  (`MY-C0002` = Mes photos). Pour qu'il ne montre qu'une playlist, l'app rend « Mes photos »
+  identique à la playlist : elle retire les autres photos, avec ton accord pour celles qu'elle n'a pas envoyées.
 - Les **favoris** ne peuvent pas servir de playlist : `change_favorite` renvoie l'erreur `-7` sur ce modèle.
 - **`select_image` coupe le diaporama**, et le réactiver ré-affiche l'image où il s'était arrêté
   (la sélection est perdue). On ne peut donc pas avoir à la fois « image choisie » et « diaporama ».
-- Choix retenu : frame-art **pilote l'affichage**. `sync` sélectionne (ce qui coupe le diaporama)
-  et `rotate`, lancé par launchd toutes les 6 h, fait défiler les images de la période uniquement.
-  Pour revenir au diaporama de la TV : menu Art > Mes photos > Diaporama.
+- Choix retenu : l'app ne sélectionne une image que si celle affichée n'est pas dans la playlist,
+  puis relance le diaporama de la TV, qui tourne ensuite seul.
 
 **Diaporama après envoi d'une playlist (app)**
 - Premier envoi réel : 17 photos, « Mes photos » réduite exactement à la playlist, diaporama actif
@@ -144,39 +116,6 @@ Une image supprimée à la main sur la TV est ré-uploadée au sync suivant.
 - **En veille** (appui long sur power) : la TV répond au ping et garde AirPlay (port 7000) ouvert,
   mais l'API (8001/8002) est fermée. frame-art sort avec le code 3 (« en veille ou éteinte ? »).
   Le Wake-on-LAN n'a pas été testé.
-
-## Planification (sync à 8 h, rotate toutes les 6 h)
-
-### launchd (recommandé sur macOS)
-
-```bash
-sed -e "s#__REPO__#$PWD#g" -e "s#__HOME__#$HOME#g" launchd/com.frame-art.sync.plist > ~/Library/LaunchAgents/com.frame-art.sync.plist
-```
-
-```bash
-sed -e "s#__REPO__#$PWD#g" -e "s#__HOME__#$HOME#g" launchd/com.frame-art.rotate.plist > ~/Library/LaunchAgents/com.frame-art.rotate.plist
-```
-
-```bash
-launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.frame-art.sync.plist && launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/com.frame-art.rotate.plist
-```
-
-Test immédiat et logs :
-
-```bash
-launchctl kickstart -p gui/$(id -u)/com.frame-art.sync && tail -f ~/Library/Logs/frame-art.log
-```
-
-Le sync tourne à 8 h 00 ; rotate à 0 h 05, 6 h 05, 12 h 05 et 18 h 05. Si le Mac dort à l'heure
-prévue, launchd lance la tâche au réveil. Selon la version de macOS, le premier lancement peut
-afficher une demande d'accès au « Réseau local » : l'accepter.
-
-### cron (alternative)
-
-```cron
-0 8 * * *    cd /chemin/FramePlaylists && .venv/bin/frame-art sync   >> ~/Library/Logs/frame-art.log 2>&1
-5 */6 * * *  cd /chemin/FramePlaylists && .venv/bin/frame-art rotate >> ~/Library/Logs/frame-art.log 2>&1
-```
 
 ## Tests
 

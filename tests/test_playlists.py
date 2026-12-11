@@ -198,7 +198,7 @@ class PushTest(unittest.TestCase):
         self.assertTrue(P.get(db, self.other))
         self.assertEqual(db["active"], pl["id"])
 
-    def test_photos_sent_by_frame_art_sync_are_not_removed_without_consent(self):
+    def test_photos_from_the_old_period_mode_are_not_removed_without_consent(self):
         pl = P.add_photos(P.create("o")["id"], [img((0, 0, 40))])[0]
         self.addCleanup(P.delete, pl["id"])
         self.tv.photos = ["SYNC1"]
