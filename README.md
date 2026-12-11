@@ -2,7 +2,7 @@
 
 **Ta Samsung The Frame ne garde qu'un seul diaporama. Frame Playlists lui en donne autant que tu veux.**
 
-Prépare plusieurs playlists (Noël, l'été, les impressionnistes, les photos de famille) avec tes photos ou des tableaux de grands musées, et passe de l'une à l'autre en un clic. Tu peux même les programmer sur l'année : la télé change alors de décor toute seule. Gratuit, open source, sans compte, sans abonnement Art Store.
+Prépare plusieurs playlists (Noël, l'été, les impressionnistes, les photos de famille) avec tes photos ou des tableaux de grands musées, et passe de l'une à l'autre en un clic. Avec le [mode serveur](docs/SERVEUR.md), tu peux même les programmer sur l'année : la télé change alors de décor toute seule. Gratuit, open source, sans compte, sans abonnement Art Store.
 
 ![L'accueil de Frame Playlists](docs/accueil.png)
 
