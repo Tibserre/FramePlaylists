@@ -10,6 +10,16 @@ from frame_art import cli, museum  # noqa: E402
 
 
 class MuseumTest(unittest.TestCase):
+    def test_memory_does_not_grow_forever(self):
+        memo = {}
+        for n in range(museum.MAX_MEMO * 3):
+            museum.remember(memo, n, n)
+        self.assertLessEqual(len(memo), museum.MAX_MEMO)
+        for n in range(museum.MAX_IMAGES + 10):
+            museum.work(f"t-{n}", "", "", "", museum.AIC, [], {})
+        self.assertLessEqual(len(museum._images), museum.MAX_IMAGES)
+        self.assertIn(f"t-{museum.MAX_IMAGES + 9}", museum._images)  # les plus récents restent
+
     def test_fits_only_large_landscape_works(self):
         self.assertTrue(museum.fits(3000, 2000))
         self.assertTrue(museum.fits("3400", "2603"))   # Cleveland renvoie des chaînes
@@ -166,6 +176,13 @@ class MuseumTest(unittest.TestCase):
             self.assertEqual(len(calls), 3)
             museum.search(style=["Réalisme", "Impressionnisme", "Baroque"], subject=["Fleurs"])
             self.assertEqual([c[1] for c in calls[3:] if c[0] == "cma"], ["baroque flowers"])  # seule la nouvelle combinaison part
+            # 3 styles × 3 sujets = 9 combinaisons : 6 sur la première page, les 3 autres sur la suivante, aucune oubliée
+            del calls[:]
+            many = dict(style=["Rococo", "Baroque", "Renaissance"], subject=["Hiver", "Ciels", "Montagnes"])
+            self.assertTrue(museum.search(**many)["more"])
+            museum.search(**many, page=2)
+            asked = [c[1] for c in calls if c[0] == "cma"]
+            self.assertEqual((len(asked), len(set(asked))), (9, 9))
         finally:
             museum.requests = real
 

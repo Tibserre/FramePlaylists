@@ -34,7 +34,9 @@ vendor/Sparkle/bin/generate_appcast --ed-key-file "$KEY" \
 git add ../appcast.xml
 git commit -m "Version $V"
 git tag "v$V"
-git push origin HEAD "v$V"
+# Les fichiers d'abord, le flux ensuite : une app qui cherche une mise à jour ne voit jamais une version sans son zip.
 PKG="$(./pkg.sh)"
+git push origin "v$V"
 gh release create "v$V" "$PKG" "$ZIP" --repo $REPO --title "Frame Playlists $V" --generate-notes
+git push origin HEAD
 echo "Publié : https://github.com/$REPO/releases/tag/v$V"

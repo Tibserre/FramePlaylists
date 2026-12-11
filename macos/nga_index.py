@@ -22,6 +22,7 @@ import requests
 REPO = "NationalGalleryOfArt/opendata"
 FILES = ("objects.csv", "published_images.csv", "objects_terms.csv")
 OUT = Path(__file__).resolve().parent.parent / "src/frame_art/data/nga.json"
+SEEN = Path(__file__).resolve().parent / "releases/nga_files.json"  # hors dépôt : empreintes déjà traitées sur cette machine
 HEADERS = {"User-Agent": "FramePlaylists (https://github.com/Tibserre/FramePlaylists)"}
 MIN_W, MIN_RATIO, MAX_RATIO = 1600, 1.2, 2.4  # mêmes règles que frame_art.museum.fits
 FIELDS = ["uuid", "title", "artist", "date", "year", "width", "style", "terms"]
@@ -79,7 +80,8 @@ def main() -> None:
     local = Path(sys.argv[2]) if sys.argv[1:2] == ["--from"] else None
     old = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() else {}
     shas = {} if local else upstream()
-    if not local and old.get("files") == shas:
+    seen = json.loads(SEEN.read_text(encoding="utf-8")) if SEEN.exists() else old.get("files")
+    if not local and seen == shas:
         print(f"Index NGA à jour ({len(old['works'])} tableaux) : les données du musée n'ont pas changé.")
         return
     with tempfile.TemporaryDirectory() as tmp:
@@ -89,6 +91,9 @@ def main() -> None:
         works = build(folder)
     if len(works) < 500:  # garde-fou : un export tronqué ou un format changé ne doit pas vider l'index
         sys.exit(f"Index NGA : seulement {len(works)} tableaux trouvés, format des données changé ? Index conservé.")
+    if shas:  # même si la liste des tableaux n'a pas bougé : sinon ces 200 Mo seraient retéléchargés à chaque publication
+        SEEN.parent.mkdir(parents=True, exist_ok=True)
+        SEEN.write_text(json.dumps(shas), encoding="utf-8")
     if works == old.get("works"):
         print(f"Index NGA inchangé ({len(works)} tableaux) : les fichiers du musée ont bougé, pas ses tableaux.")
         return

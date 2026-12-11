@@ -151,6 +151,15 @@ _found: dict[tuple, dict] = {}  # recherche -> résultat
 _api: dict[str, dict] = {}      # requête -> réponse du musée (copie mémoire du cache disque)
 _nga: list | None = None        # index de Washington, chargé à la première recherche
 _images: dict[str, dict] = {}   # tableau -> adresses de ses images (jamais fournies par l'interface)
+MAX_MEMO, MAX_IMAGES = 200, 20000  # un serveur tourne des mois : ces mémoires ne grossissent pas sans fin
+
+
+def remember(memo: dict, key, value):
+    """Mémoire bornée : pleine, elle repart de zéro (le cache disque répond à sa place)."""
+    if len(memo) >= MAX_MEMO:
+        memo.clear()
+    memo[key] = value
+    return value
 
 
 def fits(width, height) -> bool:
@@ -172,7 +181,11 @@ def aic_images(image_id: str, width: int = AIC_MAX_W) -> dict:
 
 
 def work(wid, title, artist, date, source, tags, images, credit=None) -> dict:
+    _images.pop(wid, None)  # remis en fin de file : un tableau encore affiché n'est pas le premier oublié
     _images[wid] = images
+    if len(_images) > MAX_IMAGES:
+        for old in list(_images)[:MAX_IMAGES // 2]:
+            del _images[old]
     return {"id": wid, "title": title or "Sans titre", "artist": artist or "", "date": date or "", "source": source,
             "tags": [t for t in tags if t], "caption": caption(title, artist, date, credit or source)}
 
@@ -203,8 +216,7 @@ def cached_json(method: str, url: str, payload: dict, headers: dict | None = Non
     f = CACHE / "api" / f"{key}.json"
     try:
         if time.time() - f.stat().st_mtime < API_TTL:
-            _api[key] = json.loads(f.read_text(encoding="utf-8"))
-            return _api[key]
+            return remember(_api, key, json.loads(f.read_text(encoding="utf-8")))
     except (OSError, ValueError):
         pass
     # `headers` porte une clé d'API éventuelle : elle n'entre ni dans le nom du fichier de cache ni dans son contenu
@@ -212,7 +224,7 @@ def cached_json(method: str, url: str, payload: dict, headers: dict | None = Non
          else requests.get(url, params=payload, headers={**HEADERS, **(headers or {})}, timeout=30,
                            allow_redirects=not headers))  # avec une clé : pas de redirection, elle ne part que chez le service
     r.raise_for_status()
-    _api[key] = r.json()
+    remember(_api, key, r.json())
     try:  # le cache est un confort : une erreur d'écriture ne doit pas faire échouer la recherche
         f.parent.mkdir(parents=True, exist_ok=True)
         tmp = f.with_suffix(f".{os.getpid()}.tmp")
@@ -255,10 +267,17 @@ def cma_search(q, styles, periods, subjects, page) -> tuple[list[dict], bool]:
     """Cleveland cherche des mots dans la notice, sans « OU » : une requête par combinaison style × sujet,
     chacune gardée en cache (ajouter un choix ne redemande que la nouvelle combinaison). Les époques
     passent par une seule plage de dates, affinée ici."""
-    combos = list(itertools.product(styles or [""], subjects or [""]))[:MAX_CMA_REQUESTS]
-    lists, more = [], False
-    for style, subject in combos:
-        params = {"cc0": 1, "has_image": 1, "type": "Painting", "limit": PAGE, "skip": (page - 1) * PAGE,
+    combos = list(itertools.product(styles or [""], subjects or [""]))
+    # Trop de combinaisons pour une page : elles passent par paquets de MAX_CMA_REQUESTS, un paquet par page,
+    # puis on recommence un cran plus loin dans les résultats. Aucune n'est laissée de côté.
+    packs = -(-len(combos) // MAX_CMA_REQUESTS)
+    pack, inner = (page - 1) % packs, (page - 1) // packs + 1
+    lists, more = [], pack < packs - 1
+    for n, (style, subject) in enumerate(combos):
+        mine = n // MAX_CMA_REQUESTS == pack
+        if not mine and pack < packs - 1:
+            continue
+        params = {"cc0": 1, "has_image": 1, "type": "Painting", "limit": PAGE, "skip": (inner - 1) * PAGE,
                   "fields": "id,title,creators,creation_date,creation_date_earliest,images"}
         words = [q] if q else []
         if style:
@@ -274,6 +293,8 @@ def cma_search(q, styles, periods, subjects, page) -> tuple[list[dict], bool]:
             params["created_before"] = max(PERIODS[p][1] for p in periods)
         data = cached_json("GET", CMA_API, params)
         more = more or params["skip"] + PAGE < data["info"]["total"]
+        if not mine:  # dernier paquet : les précédents (déjà en cache) disent seulement s'il reste un tour à faire
+            continue
         out = []
         for w in data["data"]:
             im, year = w.get("images") or {}, w.get("creation_date_earliest")
@@ -440,7 +461,7 @@ def search(q="", style=(), period=(), subject=(), source=(), page=1) -> dict:
                                              "Vérifie ta connexion internet et réessaie.")
     result = {"works": interleave([r[0] for r in good]), "more": any(r[1] for r in good)}
     if len(good) == len(results):  # une réponse partielle n'est pas mémorisée : on réessaiera le musée en panne
-        _found[key] = result
+        remember(_found, key, result)
     return result
 
 
