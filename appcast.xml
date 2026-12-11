@@ -3,6 +3,31 @@
     <channel>
         <title>Frame Playlists</title>
         <item>
+            <title>1.6.4</title>
+            <pubDate>Fri, 11 Dec 2026 17:20:26 +0100</pubDate>
+            <link>https://github.com/Tibserre/FramePlaylists</link>
+            <sparkle:version>1.6.4</sparkle:version>
+            <sparkle:shortVersionString>1.6.4</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description><![CDATA[<meta charset="utf-8"><meta name="color-scheme" content="light dark">
+<style>
+  body { font: 13px/1.5 -apple-system, sans-serif; margin: 14px 18px; }
+  h1 { font-size: 17px; margin: 0 0 2px; }
+  p { margin: 0 0 12px; opacity: .65; }
+  ul { margin: 0; padding-left: 18px; }
+  li { margin: 0 0 6px; }
+</style>
+<h1>Explorer n'oublie plus rien</h1>
+<p>Frame Playlists 1.6.4</p>
+<ul>
+  <li><b>Explorer</b> : avec beaucoup de filtres, tous les tableaux de Cleveland arrivent, sur les pages suivantes.</li>
+  <li><b>Mode serveur</b> : la mémoire reste stable, même allumé pendant des mois.</li>
+</ul>
+]]></description>
+            <enclosure url="https://github.com/Tibserre/FramePlaylists/releases/download/v1.6.4/FramePlaylists-1.6.4.zip" length="37561063" type="application/octet-stream" sparkle:edSignature="IzZO54d0E15/vKz225LBCBlhjoBuO4oh/2sWrhVyXVxJujXJkP/SEVn7oCdTX9t50IKDC8jG/Il9pmXleMKuCg=="/>
+        </item>
+        <item>
             <title>1.6.3</title>
             <pubDate>Fri, 11 Dec 2026 16:52:45 +0100</pubDate>
             <link>https://github.com/Tibserre/FramePlaylists</link>
@@ -53,31 +78,6 @@
 </ul>
 ]]></description>
             <enclosure url="https://github.com/Tibserre/FramePlaylists/releases/download/v1.6.2/FramePlaylists-1.6.2.zip" length="37560074" type="application/octet-stream" sparkle:edSignature="K6B5VT5j+Jt2QNACOGayUSPv/HM+O1EJ+IUox2eUTvmMvvlIr82NFFdoxChl3S8bbIK8NTpXjXkZB6n0tuPiBg=="/>
-        </item>
-        <item>
-            <title>1.6.1</title>
-            <pubDate>Fri, 11 Dec 2026 14:22:26 +0100</pubDate>
-            <link>https://github.com/Tibserre/FramePlaylists</link>
-            <sparkle:version>1.6.1</sparkle:version>
-            <sparkle:shortVersionString>1.6.1</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description><![CDATA[<meta charset="utf-8"><meta name="color-scheme" content="light dark">
-<style>
-  body { font: 13px/1.5 -apple-system, sans-serif; margin: 14px 18px; }
-  h1 { font-size: 17px; margin: 0 0 2px; }
-  p { margin: 0 0 12px; opacity: .65; }
-  ul { margin: 0; padding-left: 18px; }
-  li { margin: 0 0 6px; }
-</style>
-<h1>Des mises à jour plus claires</h1>
-<p>Frame Playlists 1.6.1</p>
-<ul>
-  <li><b>Cette fenêtre</b> s'affiche maintenant dans la langue de ton Mac et te dit ce qui change.</li>
-  <li><b>Depuis la 1.6.0</b> : un Accueil, une page Playlists avec une carte par playlist, et une barre latérale mieux rangée.</li>
-</ul>
-]]></description>
-            <enclosure url="https://github.com/Tibserre/FramePlaylists/releases/download/v1.6.1/FramePlaylists-1.6.1.zip" length="37559514" type="application/octet-stream" sparkle:edSignature="1YCi3dHp4N9RNENK0X95PQtPUMSiBOXuCL7sLrxMxwov0ayXz+bWdhEVI++vQ20lxCZuwj3bCCt/nNFZ6ScZBw=="/>
         </item>
     </channel>
 </rss>
