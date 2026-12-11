@@ -1,21 +1,27 @@
 # Frame Playlists
 
-**Transforme ta Samsung The Frame en galerie qui change toute seule.**
+**Ta Samsung The Frame mérite mieux qu'une photo qui ne change jamais.**
 
-Compose des playlists avec tes photos ou avec des tableaux de grands musées, clique sur « Envoyer sur la TV », et la télé les fait défiler sans ton Mac. Gratuit, open source, sans compte.
+Frame Playlists en fait une galerie vivante : tes photos, ou des tableaux de grands musées, rangés en playlists et envoyés sur la télé en un clic. Elle les fait ensuite défiler toute seule, Mac éteint. Gratuit, open source, sans compte, sans abonnement Art Store.
 
 ![Une playlist dans Frame Playlists](docs/app.png)
 
-## Ce que tu peux faire
+## Pourquoi tu vas l'aimer
 
-- **Des playlists, pas un vrac de photos.** Une pour Noël, une pour l'été, une de tableaux : tu changes d'ambiance en un clic.
-- **Tes photos telles quelles.** Glisse-les depuis Photos ou le Finder ; les photos d'iPhone (HEIC) sont converties toutes seules.
-- **Des tableaux de musées.** La rubrique Explorer cherche parmi des milliers de peintures du domaine public (Art Institute of Chicago, National Gallery of Art de Washington, Cleveland Museum of Art). Pars d'une carte (impressionnisme, XIXe siècle, paysages…), combine les filtres style, époque, sujet et musée, ou cherche un artiste.
-- **La télé se débrouille seule.** Une fois la playlist envoyée, tu peux fermer l'app et éteindre le Mac.
+- **Une ambiance par playlist.** Noël, l'été, les impressionnistes, les photos de famille : tu prépares tes playlists une fois, tu changes de décor en un clic.
+- **Des milliers de tableaux gratuits.** Explorer fouille les collections du domaine public de l'Art Institute of Chicago, de la National Gallery of Art de Washington et du Cleveland Museum of Art. Monet, Van Gogh, Hokusai : tu cherches un artiste, ou tu te laisses guider par style, époque et sujet.
+- **Tes photos, sans préparation.** Glisse-les depuis Photos ou le Finder. Les photos d'iPhone (HEIC) sont converties toutes seules, au bon format pour la télé.
+- **Tu vois tout d'un coup d'œil.** L'accueil montre ce qui passe sur la télé et tes playlists ; chaque playlist a sa couverture.
+- **La télé se débrouille seule.** Une fois la playlist envoyée, ferme l'app, éteins le Mac : le diaporama continue.
+- **Chez toi, et seulement chez toi.** L'app parle directement à la télé sur ton Wi-Fi. Pas de compte, pas de cloud, pas de pistage.
 
 | Explorer les musées | Voir un tableau en grand et l'ajouter |
 | --- | --- |
 | ![La galerie Explorer](docs/explorer.png) | ![Un tableau en grand](docs/tableau.png) |
+
+### Et si la télé changeait de décor toute seule, au fil de l'année ?
+
+Avec le [mode serveur](docs/SERVEUR.md) (sur un Raspberry Pi, un Linux ou un Mac qui reste allumé), tu programmes ton année comme on monte un film : glisse tes playlists sur une timeline, « Hiver » de décembre à février, « Saint-Valentin » le 14 février, « Bord de mer » tout l'été. Le moment venu, la télé change toute seule.
 
 ## Installer
 
@@ -34,7 +40,7 @@ Il faut un Mac Apple Silicon sous macOS 13 ou plus récent. L'app se met ensuite
 
 ## Utiliser
 
-1. **Crée une playlist** et ajoute tes photos, ou pioche des tableaux dans Explorer.
+1. **Crée une playlist** depuis la page Playlists et ajoute tes photos, ou pioche des tableaux dans Explorer.
 2. **Clique sur « Envoyer sur la TV »** quand tu es chez toi, sur le même Wi-Fi que la télé. La première fois, accepte la demande qui s'affiche sur la télé.
 3. **Choisis le rythme** : aléatoire ou dans l'ordre, d'une photo toutes les 3 minutes à une par semaine.
 
@@ -45,9 +51,9 @@ Il faut un Mac Apple Silicon sous macOS 13 ou plus récent. L'app se met ensuite
 - **L'envoi est lent** : la TV accepte environ une photo toutes les 5 secondes. Un envoi coupé reprend là où il s'est arrêté.
 - **La TV n'affiche que la playlist envoyée.** Les autres photos de « Mes photos » sont supprimées de la télé, après confirmation. Garde tes originaux ailleurs.
 - **Tes photos restent chez toi** : l'app parle directement à la TV sur ton réseau local, sans compte ni cloud. Elle ne contacte Internet que pour Explorer (les sites des musées) et pour ses mises à jour.
-- **Télé introuvable, ou plusieurs Frame ?** Clique sur le voyant de la télé, en bas : l'app liste les Frame du réseau, relance la recherche, ou accepte une adresse IP saisie à la main. Si l'adresse de la télé change, l'app la retrouve seule.
+- **Télé introuvable, ou plusieurs Frame ?** Clique sur le voyant de la télé, en bas à gauche : l'app liste les Frame du réseau, relance la recherche, ou accepte une adresse IP saisie à la main. Si l'adresse de la télé change, l'app la retrouve seule.
 - **Encore plus de tableaux avec Europeana (facultatif)** : dans Paramètres, ajoute ta clé personnelle [Europeana](https://www.europeana.eu/account/api-keys) (gratuite) pour chercher aussi au Rijksmuseum, au Mauritshuis et dans d'autres musées européens. La clé reste sur ton appareil ; elle est personnelle, ne la partage pas.
-- **Sur un Raspberry Pi ou un Linux** : le [mode serveur](docs/SERVEUR.md) sert la même interface sur ton réseau local, protégée par mot de passe, et envoie une playlist sur la télé à heure fixe.
+- **Sur un Raspberry Pi ou un Linux** : le [mode serveur](docs/SERVEUR.md) sert la même interface sur ton réseau local, protégée par mot de passe, et change la playlist de la télé selon les périodes que tu as programmées.
 - **En français ou en anglais** : la langue se choisit dans Paramètres (par défaut, celle de ton système). *The app is also available in English: Settings > Language.*
 - **Explorer ne pèse rien** : les tableaux s'affichent en aperçu et ne sont téléchargés en haute définition que si tu les ajoutes à une playlist.
 

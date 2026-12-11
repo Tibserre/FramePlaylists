@@ -26,7 +26,7 @@ réseau que la télé.
 
 ## Programmation
 
-Dans l'interface servie, « Programmation » (en bas à gauche) donne à chaque playlist sa période de l'année :
+Dans l'interface servie, « Programmation » (dans la barre latérale) donne à chaque playlist sa période de l'année :
 « Hiver » du 1er décembre au 28 février, « Saint-Valentin » le 14 février… Les périodes reviennent tous les ans.
 L'écran ressemble à une table de montage : en haut, l'aperçu de ce que la télé montrera et tes playlists ; en bas, la timeline.
 

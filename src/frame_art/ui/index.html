@@ -49,32 +49,67 @@
   .brand { display: flex; align-items: center; gap: 9px; margin: 2px 8px 18px; font-weight: 650; letter-spacing: -.01em; }
   .brand .mark { width: 24px; height: 24px; flex: none; }
   aside h1 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: 0 10px 6px; }
-  .lists { list-style: none; margin: 0; padding: 0 0 4px; }
-  #lists { overflow: auto; flex: 1; min-height: 40px; }
-  aside h1.second { margin-top: 18px; }
-  .lists button { width: 100%; text-align: left; border: none; background: none; padding: 8px 10px; border-radius: 10px;
+  ul.lists { list-style: none; margin: 0; padding: 0 0 4px; }
+  aside .spacer { flex: 1; }
+  .nav button { color: var(--muted); gap: 10px; } .nav button:hover, .nav button[aria-current="true"] { color: var(--ink); }
+  .nav svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  aside #tv { width: 100%; justify-content: flex-start; padding: 8px 10px; margin: 0; }
+  aside #pair { margin: 4px 4px 0; }
+  ul.lists button { width: 100%; text-align: left; border: none; background: none; padding: 8px 10px; border-radius: 10px;
                   display: flex; align-items: center; gap: 8px; }
-  .lists button:hover { background: var(--hover); }
-  .lists button[aria-current="true"] { background: var(--card); box-shadow: var(--shadow); font-weight: 600; }
-  .lists .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .lists .meta { color: var(--faint); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+  ul.lists button:hover { background: var(--hover); }
+  ul.lists button[aria-current="true"] { background: var(--card); box-shadow: var(--shadow); font-weight: 600; }
+  ul.lists .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  ul.lists .meta { color: var(--faint); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
   .live { font-size: 10px; font-weight: 700; letter-spacing: .04em; padding: 2px 7px; border-radius: 999px; color: #16151a; background: var(--aurora); }
-  #new { margin: 8px 0 0; display: flex; align-items: center; justify-content: center; gap: 6px; background: transparent; border-style: dashed; color: var(--muted); }
+  #new { display: flex; align-items: center; gap: 6px; }
   .foot { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 8px; }
   .foot button { color: var(--muted); display: flex; align-items: center; gap: 9px; }
   .foot button:hover { color: var(--ink); }
   .foot svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-  .page { display: none; flex: 1; min-height: 0; overflow: auto; padding: 24px 30px 30px; }
+  .page { display: none; flex: 1; min-height: 0; overflow: auto; padding: 0 30px 30px; }
+  /* une seule règle d'en-tête pour toutes les pages : même hauteur, même marge, même titre */
+  header, .pagehead, .page > h2:first-child { flex: none; height: 68px; box-sizing: border-box; margin: 0; display: flex; align-items: center; gap: 12px; }
+  .pagehead { justify-content: space-between; }
   main.prefs > :not(#prefs), main.plan > :not(#plan) { display: none; }
-  main.prefs > #prefs { display: block; }
+  main.prefs > #prefs, main.home > #home, main.lists > #lists-page { display: block; }
+  main.home > :not(#home), main.lists > :not(#lists-page) { display: none; }
+  #home > *, #lists-page > * { max-width: 1100px; }
+  /* cartes de playlists : accueil et page Playlists */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 22px 18px; }
+  .cards button { display: block; padding: 0; border: none; border-radius: 14px; background: none; text-align: left; min-width: 0; transition: transform .16s ease; }
+  .cards button:hover { transform: translateY(-2px); }
+  .cards .cover { position: relative; display: grid; place-items: center; aspect-ratio: 16/10; border-radius: 12px; background: var(--soft); overflow: hidden; color: var(--faint); }
+  .cards .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .cards .cover .live { position: absolute; top: 8px; right: 8px; }
+  .cards .new .cover { background: none; border: 1.5px dashed var(--line); }
+  .cards b { display: block; margin: 9px 2px 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cards small { display: block; margin: 1px 2px 0; font-size: 12px; color: var(--faint); }
+  #home .cols { display: flex; gap: 22px; align-items: stretch; flex-wrap: wrap; }
+  #home-tv { flex: 1 1 380px; display: flex; align-items: center; gap: 24px; padding: 22px; border-radius: 18px; background: var(--soft); min-width: 0; }
+  #home-tv .tvbox { flex: none; width: min(300px, 45%); margin: 0; cursor: pointer; }
+  #home-tv .tvbox img { opacity: 1; }
+  #home-tv small, #home-next small { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); }
+  #home-tv strong { display: block; margin: 4px 0 2px; font-size: 22px; font-weight: 650; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; }
+  #home-tv p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+  #home-next { flex: 1 1 260px; padding: 22px; border-radius: 18px; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  #home-next[hidden] { display: none; }
+  #home-next .row { display: flex; align-items: center; gap: 9px; font-weight: 600; }
+  #home-next .row span:last-child { margin-left: auto; font-weight: 400; color: var(--muted); white-space: nowrap; }
+  #home-next button { margin-top: auto; align-self: flex-start; }
+  #home h3 { margin: 34px 0 14px; }
+  #home-explore { display: flex; align-items: center; gap: 16px; width: 100%; margin-top: 34px; padding: 18px 22px; border-radius: 16px; text-align: left; color: var(--muted); font-size: 13px; }
+  #home-explore span { flex: 1; } #home-explore strong { display: block; color: var(--ink); font-size: 15px; }
+  #up { padding: 7px; margin-right: -6px; }
+  main.explore #up, main.explore footer { display: none; }
   main.plan > #plan { display: flex; flex-direction: column; gap: 14px; overflow: hidden; padding-bottom: 16px; }
+  #plan > h2 { margin-bottom: -14px; }
   .page > * { max-width: 620px; }
   #plan > * { max-width: none; }  /* la frise prend toute la largeur */
-  .page h2 { margin: 4px 0 6px; font-size: 26px; font-weight: 680; letter-spacing: -.025em; }
+  .page h2 { margin: 0; font-size: 26px; font-weight: 680; letter-spacing: -.025em; }
   .page h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: 28px 0 10px; }
   .page .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; max-width: 620px; }
   /* Programmation, façon table de montage : l'aperçu en haut, la timeline en bas */
-  #plan h2 { margin: 0; font-size: 20px; }
   #plan .stage { flex: 1 0 240px; display: flex; gap: 26px; container-type: size; }
   #plan .viewer { flex: none; display: flex; flex-direction: column; gap: 8px; width: clamp(220px, min(46cqw, (100cqh - 86px) * 16 / 9), 640px); }
   #plan .tvbox { width: 100%; margin: 0; }
@@ -185,12 +220,12 @@
   /* carte principale flottante */
   main { margin: 10px 10px 10px 0; background: var(--card); border-radius: 18px; box-shadow: var(--shadow); border: 1px solid var(--line);
          display: flex; flex-direction: column; min-height: 0; overflow: hidden; position: relative; }
-  header { padding: 20px 26px 6px; display: flex; gap: 12px; align-items: center; }
+  header { padding: 0 30px; }
   #title { flex: 1; min-width: 0; font-size: 26px; font-weight: 680; letter-spacing: -.025em; border: 1px solid transparent; background: none;
            border-radius: 10px; padding: 3px 8px; margin-left: -9px; -webkit-user-select: text; user-select: text; }
   #title:hover { background: var(--hover); }
   #title:focus { background: var(--soft); outline: none; border-color: var(--line); }
-  .controls { padding: 4px 26px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .controls { padding: 0 30px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .seg { display: inline-flex; background: var(--soft); border-radius: 999px; padding: 3px; }
   .seg button { border: none; background: none; padding: 5px 14px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
   .seg button:hover:not(:disabled) { background: none; color: var(--ink); }
@@ -204,7 +239,7 @@
   main.none header > *, main.none .controls { visibility: hidden; }
 
   /* la zone qui défile est un bloc, la grille est dedans : sa hauteur reste libre et les rangées ne s'écrasent jamais */
-  #scroll { overflow: auto; padding: 6px 26px 22px; min-height: 0; flex: 1; }
+  #scroll { overflow: auto; padding: 0 30px 22px; min-height: 0; flex: 1; }
   #grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; align-content: start; }
   .tile { position: relative; aspect-ratio: 16/9; border-radius: 14px; overflow: hidden; background: var(--soft);
           box-shadow: 0 0 0 1px var(--line); transition: transform .2s, box-shadow .2s; animation: pop .3s both; }
@@ -250,7 +285,6 @@
   #viewer-list input:focus { outline: none; }
   main.explore #explore-bar { display: flex; }
   main.explore #del, main.explore #add, main.explore #push, main.explore #pair { display: none; }
-  main:not(.explore) header { padding-bottom: 16px; }
   #add { display: inline-flex; align-items: center; gap: 6px; flex: none; }
   #del { padding: 8px; display: grid; place-items: center; flex: none; }
   #del:hover:not(:disabled) { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
@@ -283,7 +317,7 @@
   .empty strong { display: block; color: var(--ink); font-size: 18px; letter-spacing: -.01em; margin-bottom: 6px; }
   .empty button { margin-top: 18px; }
 
-  footer { border-top: 1px solid var(--line); padding: 12px 18px 12px 26px; display: flex; align-items: center; gap: 14px; }
+  footer { border-top: 1px solid var(--line); padding: 12px 18px 12px 30px; display: flex; align-items: center; gap: 14px; }
   #tv { border: none; background: none; cursor: pointer; color: var(--muted); font-size: 13px; display: inline-flex; align-items: center; gap: 8px;
         padding: 6px 10px; margin-left: -10px; border-radius: 10px; min-width: 0; white-space: nowrap; }
   #tv:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
@@ -413,13 +447,16 @@
 <body>
 <aside aria-label="Playlists">
   <div class="brand"><svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="7.5" y="3.5" width="14" height="10" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".4"/><rect x="2.5" y="8" width="16" height="12" rx="1.8" fill="var(--card)" stroke="currentColor" stroke-width="1.5"/><path d="M7.4 15.6a3.1 3.1 0 0 1 6.2 0z" fill="#e4683f"/><path d="M5 15.6h11" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Frame Playlists</div>
-  <h1>Playlists</h1>
-  <ul id="lists" class="lists"></ul>
-  <button id="new" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Nouvelle playlist</button>
-  <h1 class="second">Explorer</h1>
-  <ul class="lists"><li><button id="explore" type="button"><span class="name">Tableaux de musées</span></button></li></ul>
-  <ul class="lists foot">
+  <ul class="lists nav">
+    <li><button id="home-open" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 7.5L8 3l5.5 4.5V13h-3.5V9.5H6V13H2.5z"/></svg><span class="name">Accueil</span></button></li>
+    <li><button id="lists-open" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="3.5" width="11" height="9" rx="1.5"/><path d="M2.5 10l3-3 2.5 2.5 2-2 3.5 3.5"/></svg><span class="name">Playlists</span></button></li>
+    <li><button id="explore" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><span class="name">Explorer</span></button></li>
     <li><button id="plan-open" type="button" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 5v3.2l2 1.3"/></svg><span class="name">Programmation</span></button></li>
+  </ul>
+  <span class="spacer"></span>
+  <button id="tv" type="button" aria-live="polite" aria-haspopup="dialog"></button>
+  <button id="pair" type="button" hidden>Connecter la télé</button>
+  <ul class="lists foot">
     <li><button id="settings-open" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4.5h6M11.5 4.5h2M2.5 11.5h2M7.5 11.5h6"/><circle cx="10" cy="4.5" r="1.5"/><circle cx="6" cy="11.5" r="1.5"/></svg><span class="name">Paramètres</span></button></li>
     <li><button id="logout" type="button" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 2.5h-3v11h3M10 5l3 3-3 3M13 8H6.5"/></svg><span class="name">Se déconnecter</span></button></li>
   </ul>
@@ -427,6 +464,7 @@
 
 <main class="none">
   <header>
+    <button id="up" class="ghost" type="button" aria-label="Toutes les playlists" title="Toutes les playlists"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></button>
     <input id="title" aria-label="Nom de la playlist" spellcheck="false" maxlength="80">
     <button id="add" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Ajouter des photos</button>
     <button id="del" class="ghost" type="button" aria-label="Supprimer la playlist" title="Supprimer la playlist"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M6.8 7v4M9.2 7v4"/></svg></button>
@@ -438,6 +476,20 @@
     <div id="filters"></div>
   </div>
   <section id="scroll" aria-label="Photos de la playlist"><div id="grid"></div></section>
+  <section id="home" class="page" aria-labelledby="home-title">
+    <h2 id="home-title">Accueil</h2>
+    <div class="cols">
+      <div id="home-tv"></div>
+      <div id="home-next" hidden></div>
+    </div>
+    <h3>Tes playlists</h3>
+    <div id="home-lists" class="cards"></div>
+    <button type="button" id="home-explore"><span><strong>Tableaux de musées</strong>Des œuvres libres de droits à ajouter à tes playlists.</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
+  </section>
+  <section id="lists-page" class="page" aria-labelledby="lists-title">
+    <div class="pagehead"><h2 id="lists-title">Playlists</h2><button id="new" type="button" class="primary"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>Nouvelle playlist</button></div>
+    <div id="lists" class="cards"></div>
+  </section>
   <section id="prefs" class="page" aria-labelledby="prefs-title">
     <h2 id="prefs-title">Paramètres</h2>
     <h3>Langue</h3>
@@ -476,8 +528,6 @@
     <p id="plan-note" role="status"></p>
   </section>
   <footer>
-    <button id="tv" type="button" aria-live="polite" aria-haspopup="dialog"></button>
-    <button id="pair" type="button" hidden>Connecter la télé</button>
     <span class="spacer"></span>
     <button id="push" class="primary" type="button" disabled>Envoyer sur la TV<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
   </footer>
@@ -592,7 +642,7 @@ const ICON = { ok: '<svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path
                ko: '<svg class="ko" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>' };
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let api, state = null, current = null, working = false, explore = null, page = "";
+let api, state = null, current = null, working = false, explore = null, page = "home";  // page : "" = une playlist ouverte
 
 // ------------------------------------------------------------ anglais
 // Le français est la langue du code. En anglais, chaque texte affiché est remplacé au moment où il entre dans la page :
@@ -695,7 +745,11 @@ const EN = {
   "Janvier": "January", "Février": "February", "Mars": "March", "Avril": "April", "Mai": "May", "Juin": "June", "Juillet": "July", "Août": "August", "Septembre": "September", "Octobre": "October", "Novembre": "November", "Décembre": "December",
   "Clique sur un jour du calendrier.": "Click a day in the calendar.", "Un seul jour. Clique sur un autre jour pour aller jusque-là.": "A single day. Click another day to extend the period up to it.",
   "Choisis d'abord un jour dans le calendrier.": "Choose a day in the calendar first.",
-  "Sur la télé": "On the TV", "Deux périodes se chevauchent sur la même ligne.": "Two periods overlap on the same line.", "Rien de programmé": "Nothing scheduled", "Ajouter une playlist": "Add a playlist", "Aimant": "Snap",
+  "Sur la télé": "On the TV", "Accueil": "Home", "Explorer": "Explore", "Toutes les playlists": "All playlists", "Tes playlists": "Your playlists",
+  "Ouvrir la playlist": "Open the playlist", "Voir mes playlists": "See my playlists", "Rien pour l'instant": "Nothing yet", "À venir": "Coming up",
+  "Ouvrir la programmation": "Open the schedule", "Aucune période programmée.": "No period scheduled.", "1 photo": "1 photo", "{} photos": "{0} photos",
+  "Crée une playlist, ajoute des photos, puis envoie-la sur ta Frame.": "Create a playlist, add photos, then send it to your Frame.",
+  "Des œuvres libres de droits à ajouter à tes playlists.": "Public-domain works to add to your playlists.", "Deux périodes se chevauchent sur la même ligne.": "Two periods overlap on the same line.", "Rien de programmé": "Nothing scheduled", "Ajouter une playlist": "Add a playlist", "Aimant": "Snap",
   "Aimant : les bords se collent aux mois et aux autres périodes": "Snap: edges stick to months and to other periods",
   "Choisir les dates et l'affichage": "Choose the dates and display", "Ce qui passe à l'écran": "What is on screen",
   "Glisse pour changer la priorité (ou Alt + flèche haut / bas)": "Drag to change the priority (or Alt + up / down arrow)", "3. Quel affichage ?": "3. How is it shown?", "Aujourd'hui": "Today",
@@ -789,26 +843,68 @@ async function call(name, ...args) {
 
 // ------------------------------------------------------------ playlists
 
-function renderLists() {
-  const ul = $("lists"); ul.replaceChildren();
-  for (const p of state.playlists) {
-    const li = document.createElement("li"), b = document.createElement("button");
-    b.type = "button";
-    b.innerHTML = `<span class="name" translate="no"></span>${p.id === state.active ? '<span class="live" title="Playlist actuellement sur la TV">TV</span>' : ""}<span class="meta"></span>`;
-    b.querySelector(".name").textContent = p.name;
-    b.querySelector(".meta").textContent = p.count;
-    b.setAttribute("aria-current", String(!explore && !page && p.id === current?.id));
-    b.onclick = () => open(p.id);
-    if (!$("plan-open").hidden) {  // mode serveur : la playlist se glisse sur la timeline de la programmation
-      b.draggable = true;
-      b.ondragstart = (e) => startDrag(e, p);
-      b.ondragend = () => { dragPid = null; };
-    }
-    li.append(b); ul.append(li);
+function go(to) {  // change de page : home, lists, prefs, plan
+  if (working) return false;
+  page = to; explore = null; renderLists(); render(); return true;
+}
+
+function playlistCards(box, list, extra) {  // cartes de playlists : couverture, nom, nombre de photos
+  box.replaceChildren(...list.map((p) => {
+    const card = document.createElement("button"); card.type = "button";
+    card.innerHTML = `<span class="cover"><img alt="" hidden>${p.id === state.active ? '<span class="live" title="Playlist actuellement sur la TV">TV</span>' : ""}</span><b translate="no"></b><small></small>`;
+    card.querySelector("b").textContent = p.name;
+    card.querySelector("small").textContent = p.count === 1 ? "1 photo" : `${p.count} photos`;
+    shotsOf(p.id).then((shots) => { if (shots[0]) Object.assign(card.querySelector("img"), { src: shots[0].src, hidden: false }); });
+    card.onclick = () => open(p.id);
+    return card;
+  }), ...extra);
+}
+
+function newCard() {
+  const card = document.createElement("button"); card.type = "button"; card.className = "new";
+  card.innerHTML = `<span class="cover"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></span><b>Nouvelle playlist</b>`;
+  card.onclick = () => $("new").click();
+  return card;
+}
+
+async function renderHomePage() {
+  const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text ?? "" });
+  const active = state.playlists.find((p) => p.id === state.active), tv = $("home-tv"), words = el("div", "");
+  tv.replaceChildren();
+  if (active) {  // ce que la télé montre : la dernière playlist envoyée
+    const box = el("div", "tvbox"), name = el("strong", "", active.name), see = el("button", "", "Ouvrir la playlist"); name.translate = false; see.type = "button";
+    box.innerHTML = '<div class="screen"><img alt="" hidden></div><div class="foot"></div>';
+    shotsOf(active.id).then((shots) => { if (shots[0]) Object.assign(box.querySelector("img"), { src: shots[0].src, hidden: false }); });
+    box.onclick = see.onclick = () => open(active.id);
+    words.append(el("small", "", "Sur la télé"), name, el("p", "", active.count === 1 ? "1 photo" : `${active.count} photos`), see); tv.append(box, words);
+  } else {
+    const start = el("button", "primary", state.playlists.length ? "Voir mes playlists" : "Nouvelle playlist"); start.type = "button";
+    start.onclick = () => state.playlists.length ? go("lists") : $("new").click();
+    words.append(el("small", "", "Sur la télé"), el("strong", "", "Rien pour l'instant"), el("p", "", "Crée une playlist, ajoute des photos, puis envoie-la sur ta Frame."), start); tv.append(words);
   }
-  $("explore").setAttribute("aria-current", String(!!explore));
-  $("settings-open").setAttribute("aria-current", String(page === "prefs"));
-  $("plan-open").setAttribute("aria-current", String(page === "plan"));
+  playlistCards($("home-lists"), state.playlists.slice(0, 7), [newCard()]);
+  const next = $("home-next"); next.hidden = true;
+  if ($("plan-open").hidden) return;  // la programmation n'existe qu'en mode serveur
+  const r = await api.schedule_get().catch(() => null);
+  if (!r?.rules || page !== "home") return;
+  const names = Object.fromEntries(state.playlists.map((p) => [p.id, p.name]));
+  const soon = r.rules.map((rule) => [(dayOfYear(rule.start) - r.day + 366) % 366, rule]).filter(([wait]) => wait).sort((a, b) => a[0] - b[0]).slice(0, 3);
+  const more = el("button", "", "Ouvrir la programmation"); more.type = "button"; more.onclick = () => $("plan-open").click();
+  next.replaceChildren(el("small", "", "À venir"), ...soon.map(([, rule]) => {
+    const row = el("div", "row"), sw = el("span", "swatch"), name = el("span", "", names[rule.playlist]); name.translate = false;
+    sw.style.setProperty("--c", COLORS[state.playlists.findIndex((p) => p.id === rule.playlist) % COLORS.length]);
+    row.append(sw, name, el("span", "", `le ${dayLabel(rule.start)}`)); return row;
+  }), ...(soon.length ? [] : [el("p", "hint", "Aucune période programmée.")]), more);
+  next.hidden = false;
+}
+
+function renderLists() {  // la navigation, et la page de cartes affichée
+  const at = { "home-open": page === "home", "lists-open": page === "lists" || (!page && !explore), "explore": !!explore, "settings-open": page === "prefs", "plan-open": page === "plan" };
+  for (const id in at) $(id).setAttribute("aria-current", String(at[id]));
+  if (page === "home") renderHomePage();
+  if (page === "lists") {
+    playlistCards($("lists"), state.playlists, [newCard()]);
+  }
 }
 
 // ------------------------------------------------------------ explorer : une base de tableaux de musées
@@ -1079,9 +1175,12 @@ async function refresh(selectId) {
   if (!$("interval").options.length) {
     for (const v of state.intervals) $("interval").add(new Option(LABELS[v] || v + " min", v));
   }
-  const id = selectId || current?.id || state.playlists[0]?.id;
-  if (id && state.playlists.some((p) => p.id === id)) await open(id);
-  else { current = null; renderLists(); render(); }
+  shots.clear();  // les couvertures ont pu changer
+  const id = selectId || (!page && !explore ? current?.id : null);
+  if (id && state.playlists.some((p) => p.id === id)) return open(id);
+  if (current && !state.playlists.some((p) => p.id === current.id)) current = null;
+  if (!page && !explore) page = "lists";  // la playlist ouverte n'existe plus : retour à la liste
+  renderLists(); render();
 }
 
 async function open(id) {
@@ -1111,7 +1210,7 @@ function tile(t, i) {
 function render() {
   const has = !!current, loading = has && current.loading !== undefined;
   const main = document.querySelector("main");
-  main.classList.toggle("prefs", page === "prefs"); main.classList.toggle("plan", page === "plan"); main.classList.toggle("explore", !!explore); main.classList.toggle("none", !has && !explore && !page);
+  for (const p of ["home", "lists", "prefs", "plan"]) main.classList.toggle(p, page === p); main.classList.toggle("explore", !!explore); main.classList.toggle("none", !has && !explore && !page);
   for (const id of ["title", "del", "shuffle", "ordered", "interval", "add"]) $(id).disabled = !has || loading;
   $("push").disabled = !has || loading || !current.photos.length;
   const grid = $("grid"); grid.replaceChildren(); grid.className = "";
@@ -1553,7 +1652,7 @@ function setupServer() {  // boutons et comportements propres au mode serveur
   $("plan-open").hidden = $("logout").hidden = false;
   $("cal-prev").onclick = () => { cal.month = (cal.month + 11) % 12; cal.page--; renderCal(); };
   $("cal-next").onclick = () => { cal.month = (cal.month + 1) % 12; cal.page++; renderCal(); };
-  $("plan-open").onclick = () => { if (working) return; page = "plan"; explore = null; shots.clear(); shownPid = undefined; renderLists(); render(); renderPlan(); };
+  $("plan-open").onclick = () => { if (working) return; shots.clear(); shownPid = undefined; go("plan"); renderPlan(); };
   window.addEventListener("keydown", async (e) => {  // annuler la dernière modification de la programmation
     const from = e.shiftKey ? redo : undo;  // Maj : rétablir
     if (page !== "plan" || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || document.querySelector("dialog[open]") || !from.length) return;
@@ -1927,12 +2026,12 @@ async function importPhotos(items, museum = "") {
 
 // glisser-déposer : sans preventDefault, la fenêtre ouvrirait l'image au lieu de l'importer
 let dragDepth = 0;
-window.addEventListener("dragenter", (e) => { e.preventDefault(); if (current && !explore && !working && !dragPid) { dragDepth++; document.body.classList.add("dragging"); } });
+window.addEventListener("dragenter", (e) => { e.preventDefault(); if (current && !explore && !page && !working && !dragPid) { dragDepth++; document.body.classList.add("dragging"); } });
 window.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => {
   e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
-  if (working || explore || dragPid) return;  // une playlist lâchée hors de la timeline : rien
+  if (working || explore || page || dragPid) return;  // des photos ne se déposent que dans une playlist ouverte
   if (!current || current.loading !== undefined) { toast("Crée d'abord une playlist, puis glisse tes photos dedans."); return; }
   const files = [...(e.dataTransfer?.files || [])];
   if (!files.length) { toast("Aucun fichier reçu. Depuis Photos, glisse les vignettes elles-mêmes, ou exporte-les d'abord."); return; }
@@ -1976,7 +2075,9 @@ window.addEventListener("pywebviewready", async () => {
   $("updates").onclick = () => api.check_updates();
   $("pair").onclick = () => connectTV();
   $("tv").onclick = () => openTV();
-  $("settings-open").onclick = () => { if (working) return; page = "prefs"; explore = null; renderLists(); render(); renderSettings(); };
+  $("settings-open").onclick = () => { if (go("prefs")) renderSettings(); };
+  $("home-open").onclick = () => go("home"); $("lists-open").onclick = $("up").onclick = () => go("lists");
+  $("home-explore").onclick = () => openExplorer();
   for (const b of $("lang").children) {
     b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
     b.onclick = async () => {  // on recharge : toute la page repart dans la nouvelle langue
