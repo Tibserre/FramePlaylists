@@ -64,10 +64,123 @@
   .foot button { color: var(--muted); display: flex; align-items: center; gap: 9px; }
   .foot button:hover { color: var(--ink); }
   .foot svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-  .aboutrow { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding: 12px 0 0; margin-top: 4px; }
+  .page { display: none; flex: 1; min-height: 0; overflow: auto; padding: 24px 30px 30px; }
+  main.prefs > :not(#prefs), main.plan > :not(#plan) { display: none; }
+  main.prefs > #prefs { display: block; }
+  main.plan > #plan { display: flex; flex-direction: column; gap: 14px; overflow: hidden; padding-bottom: 16px; }
+  .page > * { max-width: 620px; }
+  #plan > * { max-width: none; }  /* la frise prend toute la largeur */
+  .page h2 { margin: 4px 0 6px; font-size: 26px; font-weight: 680; letter-spacing: -.025em; }
+  .page h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: 28px 0 10px; }
+  .page .hint { color: var(--muted); font-size: 13px; margin: 0 0 12px; max-width: 620px; }
+  /* Programmation, façon table de montage : l'aperçu en haut, la timeline en bas */
+  #plan h2 { margin: 0; font-size: 20px; }
+  #plan .stage { flex: 1 0 240px; display: flex; gap: 26px; container-type: size; }
+  #plan .viewer { flex: none; display: flex; flex-direction: column; gap: 8px; width: clamp(220px, min(46cqw, (100cqh - 86px) * 16 / 9), 640px); }
+  #plan .tvbox { width: 100%; margin: 0; }
+  #plan-info { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  #plan-name { font-size: 17px; font-weight: 650; letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #plan-name.none { color: var(--faint); font-weight: 500; }
+  #plan-date { flex: none; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); }
+  #plan-thumbs { flex: none; display: flex; gap: 5px; height: 34px; overflow: hidden; }
+  #plan-thumbs img { height: 34px; width: 50px; flex: none; object-fit: cover; border-radius: 5px; cursor: pointer; opacity: .55; }
+  #plan-thumbs img.on, #plan-thumbs img:hover { opacity: 1; }
+  #plan-bin { flex: 1; min-width: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 16px 14px; align-content: start; padding: 3px; }
+  #plan-bin button { display: block; padding: 0; border: none; border-radius: 12px; background: none; text-align: left; cursor: grab; min-width: 0; }
+  #plan-bin img { display: block; width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 10px; background: var(--soft); }
+  #plan-bin button:hover img { filter: brightness(.94); }
+  #plan-bin button.on img { outline: 2px solid var(--ink); outline-offset: 2px; }
+  #plan-bin b { display: flex; align-items: center; gap: 7px; margin: 8px 2px 0; font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; }
+  #plan-bin small { display: block; margin: 1px 2px 0 19px; font-size: 12px; color: var(--faint); }
+  #plan-sel { flex: none; display: flex; align-items: center; gap: 12px; min-height: 40px; padding: 10px 14px; border-radius: 14px; background: var(--soft); }
+  #plan-sel[hidden] { visibility: hidden; }  /* la place reste : rien ne saute quand on sélectionne */
+  #plan-sel select { width: auto; min-width: 150px; }
+  #plan-sel .row { display: flex; align-items: center; gap: 8px; }
+  #plan-sel .foot { flex: 1; justify-content: flex-end; }
+  #plan-sel .when { font-size: 14px; font-weight: 600; white-space: nowrap; margin-right: 6px; }
+  #plan-sel button { border: none; background: none; padding: 7px; border-radius: 9px; display: flex; color: var(--muted); }
+  #plan-sel button:hover { background: var(--hover); color: var(--ink); }
+  #plan-sel button svg, #plan .tools button svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  #plan .deck { flex: 0 1 auto; min-height: 140px; max-height: 60%; display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  #plan .tools { flex: none; display: flex; align-items: center; gap: 6px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  #plan .tools > button { border: 1px solid var(--line); background: none; padding: 6px; border-radius: 9px; display: flex; color: var(--muted); }
+  #plan .tools > button:hover { background: var(--hover); color: var(--ink); }
+  #plan .tools > button[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: var(--card); }
+  #plan .tools .spacer { flex: 1; }
+  #zoom { display: flex; align-items: center; gap: 2px; color: var(--muted); }
+  #zoom button { border: none; background: none; padding: 5px; border-radius: 9px; display: flex; color: inherit; }
+  #zoom button:hover:not(:disabled) { background: var(--hover); color: var(--ink); }
+  #zoom button:disabled { opacity: .35; }
+  #zoom input { width: 120px; margin: 0 2px; accent-color: var(--ink); }
+  #frise { flex: 1; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: 46px minmax(0, 1fr); align-content: start; }
+  #frise .heads { position: relative; border-right: 1px solid var(--line); }
+  #frise .corner, #frise .ruler { height: 46px; box-sizing: border-box; }
+  #frise .head, #frise .lane { height: 44px; box-sizing: border-box; border-top: 1px solid var(--line); }
+  #frise .onair, #frise .result { height: 34px; box-sizing: border-box; border-top: 1px solid var(--line); }
+  #frise .head { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; padding: 0; border-width: 1px 0 0; border-radius: 0; background: none;
+                 font-size: 11px; color: var(--faint); cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #frise .head:hover { background: var(--hover); color: var(--ink); }
+  #frise .head.spare { cursor: default; opacity: .5; }
+  #frise .head .drag { flex: none; width: 8px; height: 14px; fill: currentColor; }
+  #frise .head.moving { opacity: .45; }
+  /* petits gestes : tout reste discret et court */
+  .dragchip { position: fixed; top: -100px; left: 0; padding: 5px 12px; border-radius: 8px; background: var(--c); color: #16151a; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  #plan-bin button { transition: transform .16s ease, opacity .16s; }
+  #plan-bin button:hover { transform: translateY(-2px); }
+  #plan-bin button:active { transform: scale(.97); cursor: grabbing; }
+  #plan-bin button.away { opacity: .4; }
+  #plan-bin img { transition: filter .16s, outline-offset .16s; }
+  #frise .lane { transition: background .12s; }
+  #frise .bar { transition: filter .12s, box-shadow .16s; }
+  #frise .bar.pop { animation: pop .28s cubic-bezier(.2, 1.4, .4, 1); }
+  #frise .track.dragging .bar.on { cursor: grabbing; box-shadow: 0 6px 16px rgba(0, 0, 0, .22); }
+  #frise .ghost { background: color-mix(in srgb, var(--c, transparent) 65%, transparent); animation: fade .12s; }
+  #frise .track .drop { animation: fade .12s; }
+  #frise .track .drop::before, #frise .track .drop::after { content: ""; position: absolute; top: -3px; width: 9px; height: 9px; border-radius: 50%; background: var(--ink); }
+  #frise .track .drop::before { left: 0; } #frise .track .drop::after { right: 0; }
+  #frise .ruler .play::before { transition: transform .14s; }
+  #frise .ruler:hover .play::before { transform: scale(1.25); }
+  #plan-sel { transition: opacity .16s; } #plan-sel[hidden] { opacity: 0; }
+  #plan-thumbs img { transition: opacity .16s; }
+  @keyframes pop { from { transform: scale(.9); opacity: 0; } }
+  @keyframes fade { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #plan *, #plan *::before { animation: none !important; transition: none !important; } }
+  #frise .track .drop { height: 3px; margin-top: -2px; border-radius: 2px; z-index: 3; }
+  #frise .drop { position: absolute; left: 0; right: 0; height: 2px; margin-top: -1px; background: var(--ink); pointer-events: none; }
+  #frise .onair { display: grid; place-items: center; color: var(--faint); }
+  #frise .onair svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linejoin: round; }
+  #frise .scroll { overflow-x: auto; overflow-y: hidden; }
+  #frise .ruler { position: relative; padding-top: 9px; font-size: 11px; color: var(--faint); cursor: col-resize; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #frise .months { display: flex; height: 16px; }
+  #frise .months span { border-left: 1px solid var(--line); padding-left: 6px; overflow: clip; white-space: nowrap; }
+  #frise .months b, #frise .bar .name { position: sticky; left: 10px; display: inline-block; font-weight: inherit; }  /* zoomé, le nom reste à l'écran */
+  #frise .days { display: flex; height: 14px; margin-top: 3px; font-size: 10px; opacity: 0; transition: opacity .2s; }  /* la place est réservée : rien ne bouge quand ils apparaissent */
+  #frise .days.show { opacity: 1; }
+  #frise .days span { flex: none; width: calc(100% / 366); white-space: nowrap; }
+  #frise .days:not(.all) .d { visibility: hidden; }
+  #frise .track { position: relative; touch-action: none; -webkit-user-select: none; user-select: none; }
+  #frise .lane { position: relative; }
+  #frise .lane.over { background: var(--soft); }
+  #frise .bar { position: absolute; top: 6px; height: 30px; margin: 0; min-width: 8px; box-sizing: border-box; border: none; border-radius: 8px; padding: 0 10px; background: var(--c); cursor: grab; text-align: left;
+                color: #16151a; font-size: 12px; font-weight: 600; line-height: 30px; white-space: nowrap; overflow: clip; }
+  #frise .bar:hover { filter: brightness(.94); }
+  #frise .bar.on { outline: 2px solid var(--ink); outline-offset: 1px; z-index: 1; }
+  #frise .bar .grip { position: absolute; top: 0; bottom: 0; width: min(9px, 30%); cursor: ew-resize; }
+  #frise .bar .grip.start { left: 0; } #frise .bar .grip.end { right: 0; }
+  #frise .bar.on .grip::after { content: ""; position: absolute; top: 8px; bottom: 8px; left: 50%; width: 2px; margin-left: -1px; border-radius: 1px; background: rgba(0, 0, 0, .4); }
+  #frise .dim { position: absolute; top: 5px; height: 32px; background: var(--card); opacity: .62; pointer-events: none; z-index: 1; }  /* partie cachée par une ligne du dessus */
+  #frise .ghost { position: absolute; top: 6px; height: 30px; border-radius: 8px; border: 1.5px dashed var(--ink); box-sizing: border-box; pointer-events: none; }
+  #frise .result { position: relative; }
+  #frise .result i { position: absolute; top: 12px; height: 10px; background: var(--c); }
+  #frise .today { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--faint); opacity: .6; pointer-events: none; }
+  #frise .play { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--danger); pointer-events: none; z-index: 2; }
+  #frise .ruler .play { top: 30px; } #frise .ruler .play::before { content: ""; position: absolute; left: -5px; top: -6px; width: 12px; height: 12px; border-radius: 50%; background: var(--danger); }
+  #frise .tip { position: absolute; top: 9px; z-index: 3; transform: translateX(-50%); padding: 3px 9px; border-radius: 999px; background: var(--ink); color: var(--card); font-size: 12px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+  #period .how { display: flex; gap: 8px; margin-top: 12px; } #period .how select { flex: 1; }
+  #period details { margin-top: 14px; } #period summary { cursor: pointer; color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  .swatch { flex: none; width: 10px; height: 10px; border-radius: 3px; background: var(--c); }
+  .aboutrow { display: flex; align-items: center; gap: 10px; }
   .aboutrow span { flex: 1; color: var(--muted); font-size: 13px; }
-  #settings h3 { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: 16px 0 4px; }
-  #settings-keys[hidden] + #settings-list { display: none; }
 
   /* carte principale flottante */
   main { margin: 10px 10px 10px 0; background: var(--card); border-radius: 18px; box-shadow: var(--shadow); border: 1px solid var(--line);
@@ -83,7 +196,9 @@
   .seg button:hover:not(:disabled) { background: none; color: var(--ink); }
   .seg button[aria-pressed="true"] { background: var(--card); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px rgba(22, 21, 26, .14); }
   label.inline { display: inline-flex; gap: 8px; align-items: center; color: var(--muted); }
-  select { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 12px; }
+  /* chevron dessiné par l'app : celui du navigateur colle au bord arrondi */
+  select { border: 1px solid var(--line); border-radius: 999px; padding: 6px 30px 6px 12px; -webkit-appearance: none; appearance: none;
+           background: var(--card) url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><path d="M4 6l4 4 4-4" fill="none" stroke="%238a8894" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>') no-repeat right 10px center / 14px; }
   .spacer { flex: 1; }
   #add { display: flex; align-items: center; gap: 6px; }
   main.none header > *, main.none .controls { visibility: hidden; }
@@ -175,15 +290,25 @@
   #tv svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
   #tv .label { overflow: hidden; text-overflow: ellipsis; }
   #tv.on { color: var(--ink); }
-  #plan-list { margin: 6px -10px 10px; }
-  #plan-list li { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
-  #plan-list li button { width: auto; flex: none; color: var(--muted); }
-  #plan-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-top: 1px solid var(--line); padding-top: 14px; }
-  #plan-form select { flex: 1; min-width: 0; }
-  #plan-time { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 5px 10px; }
-  #plan-days button { padding: 5px 9px; }
-  #plan-note { min-height: 18px; margin: 10px 0 0; font-size: 12px; }
-  .service { padding: 4px 0 12px; }
+  #period .step { display: block; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); margin: 22px 0 8px; }
+  #plan-pl { width: 100%; padding-top: 9px; padding-bottom: 9px; }
+  #cal { border: 1px solid var(--line); border-radius: 14px; padding: 12px; }
+  #cal .head { display: flex; align-items: center; margin-bottom: 8px; }
+  #cal .head strong { flex: 1; text-align: center; font-weight: 600; }
+  #cal .head button { border: none; background: none; padding: 6px; border-radius: 8px; display: flex; color: var(--muted); }
+  #cal .head button:hover { background: var(--hover); color: var(--ink); }
+  #cal .head svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  #cal-days { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 3px; }
+  #cal-days button { border: none; background: none; padding: 0; height: 36px; border-radius: 0; font-variant-numeric: tabular-nums; }
+  #cal-days button:hover { background: var(--hover); border-radius: 10px; }
+  #cal-days button.in { background: var(--soft); border-radius: 0; }
+  #cal-days button.edge { background: var(--ink); color: var(--card); font-weight: 600; border-radius: 10px; }
+  #plan-range { margin: 14px 0 0; font-weight: 600; min-height: 40px; }
+  #plan-range small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  #period-note { margin: 4px 0 0; min-height: 18px; font-size: 12px; color: #c0392b; }
+  #plan-note { flex: none; margin: 0 2px; font-size: 12px; color: var(--faint); }
+  #plan-note:empty { display: none; }
+  .service { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; }
   .service strong { display: block; }
   .service small { display: block; color: var(--muted); margin: 2px 0 8px; }
   .service div { display: flex; gap: 8px; align-items: center; }
@@ -210,6 +335,8 @@
   dialog::backdrop { background: color-mix(in srgb, var(--chrome) 62%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
   dialog h2 { margin: 0 0 4px; font-size: 20px; font-weight: 680; letter-spacing: -.02em; }
   dialog p { margin: 0 0 10px; color: var(--muted); white-space: pre-line; }
+  #period-remove { margin-right: auto; color: #c0392b; }
+  #period-remove[hidden] { display: none; }
   dialog .actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
   dialog .actions:empty { display: none; }
   .opts { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; margin-top: 16px; }
@@ -311,6 +438,43 @@
     <div id="filters"></div>
   </div>
   <section id="scroll" aria-label="Photos de la playlist"><div id="grid"></div></section>
+  <section id="prefs" class="page" aria-labelledby="prefs-title">
+    <h2 id="prefs-title">Paramètres</h2>
+    <h3>Langue</h3>
+    <div class="seg" id="lang" role="group" aria-label="Langue"><button type="button" data-lang="fr" translate="no">Français</button><button type="button" data-lang="en" translate="no">English</button></div>
+    <h3>Collections supplémentaires</h3>
+    <p class="hint">Chicago, Cleveland et Washington sont inclus d'office. D'autres collections demandent une clé personnelle, gratuite : elle reste sur cet appareil et n'est envoyée qu'au service concerné.</p>
+    <div id="settings-list"></div>
+    <p id="settings-note" role="status"></p>
+    <h3>À propos</h3>
+    <div class="aboutrow"><span id="version" translate="no"></span><button id="updates" type="button" hidden>Rechercher une mise à jour</button></div>
+  </section>
+  <section id="plan" class="page" aria-labelledby="plan-title">
+    <h2 id="plan-title">Programmation</h2>
+    <div class="stage">
+      <div class="viewer">
+        <div class="tvbox" id="plan-tv"><div class="screen"><img alt=""><img alt=""></div><div class="foot"></div></div>
+        <div id="plan-info" role="status"><strong id="plan-name" translate="no"></strong><small id="plan-date"></small></div>
+        <div id="plan-thumbs"></div>
+      </div>
+      <div id="plan-bin"></div>
+    </div>
+    <div id="plan-sel" hidden></div>
+    <div class="deck">
+      <div class="tools">
+        <button type="button" id="plan-add" aria-label="Ajouter une playlist" title="Ajouter une playlist"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg></button>
+        <button type="button" id="snap" aria-pressed="true" aria-label="Aimant" title="Aimant : les bords se collent aux mois et aux autres périodes"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 2.5v5a4.5 4.5 0 009 0v-5h-3v5a1.5 1.5 0 01-3 0v-5zM3.5 5h3M9.5 5h3"/></svg></button>
+        <span class="spacer"></span>
+        <div id="zoom">
+          <button type="button" id="zoom-out" aria-label="Zoom arrière" title="Zoom arrière"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14M5 7h4"/></svg></button>
+          <input type="range" id="zoom-range" min="0" max="100" value="0" aria-label="Zoom de la frise" title="Zoom de la frise">
+          <button type="button" id="zoom-in" aria-label="Zoom avant" title="Zoom avant"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14M5 7h4M7 5v4"/></svg></button>
+        </div>
+      </div>
+      <div id="frise"></div>
+    </div>
+    <p id="plan-note" role="status"></p>
+  </section>
   <footer>
     <button id="tv" type="button" aria-live="polite" aria-haspopup="dialog"></button>
     <button id="pair" type="button" hidden>Connecter la télé</button>
@@ -347,29 +511,36 @@
 </dialog>
 
 <!-- explorer : un tableau en grand, à ajouter à une playlist -->
-<dialog id="plan" aria-labelledby="plan-title" tabindex="-1">
-  <h2 id="plan-title">Programmation</h2>
-  <p>Le serveur envoie la playlist sur la télé à l'heure choisie. La télé doit être allumée (le mode Art suffit).</p>
-  <ul id="plan-list" class="lists"></ul>
+<dialog id="period" aria-labelledby="period-title" tabindex="-1">
+  <h2 id="period-title">Nouvelle période</h2>
   <form id="plan-form">
     <select id="plan-pl" aria-label="Playlist"></select>
-    <input id="plan-time" type="time" value="08:00" required aria-label="Heure">
-    <div id="plan-days" class="seg" role="group" aria-label="Jours"></div>
-    <button type="submit">Ajouter</button>
+    <details id="period-more">
+      <summary>Choisir les dates et l'affichage</summary>
+      <div id="cal">
+        <div class="head">
+          <button type="button" id="cal-prev" aria-label="Mois précédent"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></button>
+          <strong id="cal-month" aria-live="polite"></strong>
+          <button type="button" id="cal-next" aria-label="Mois suivant"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></button>
+        </div>
+        <div id="cal-days" role="group" aria-label="Jours du mois"></div>
+      </div>
+      <p id="plan-range" role="status"></p>
+      <div class="how">
+        <select id="plan-order" aria-label="Ordre de lecture"><option value="1">Aléatoire</option><option value="">Dans l'ordre</option></select>
+        <select id="plan-every" aria-label="Change toutes les"></select>
+      </div>
+    </details>
+    <p id="period-note" role="alert"></p>
+    <div class="actions">
+      <button type="button" id="period-remove" hidden>Retirer</button>
+      <button type="button" id="period-cancel">Annuler</button>
+      <button type="submit" id="period-ok" class="primary">Ajouter</button>
+    </div>
   </form>
-  <p id="plan-note" role="status"></p>
-  <div class="actions"><button type="button" id="plan-close" class="primary">Fermer</button></div>
 </dialog>
 <input id="file" type="file" accept="image/*,.heic,.heif" multiple hidden>
 
-<dialog id="settings" aria-labelledby="settings-title" tabindex="-1">
-  <h2 id="settings-title">Paramètres</h2>
-  <h3 id="settings-keys">Collections supplémentaires</h3>
-  <div id="settings-list"></div>
-  <p id="settings-note" role="status"></p>
-  <div class="aboutrow"><span id="version"></span><button id="updates" type="button" hidden>Rechercher une mise à jour</button></div>
-  <div class="actions"><button type="button" id="settings-close" class="primary">Fermer</button></div>
-</dialog>
 
 <dialog id="tvdlg" aria-labelledby="tvdlg-title" tabindex="-1">
   <h2 id="tvdlg-title">Ta télé</h2>
@@ -421,7 +592,165 @@ const ICON = { ok: '<svg class="ok" viewBox="0 0 16 16" aria-hidden="true"><path
                ko: '<svg class="ko" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>' };
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let api, state = null, current = null, working = false, explore = null;
+let api, state = null, current = null, working = false, explore = null, page = "";
+
+// ------------------------------------------------------------ anglais
+// Le français est la langue du code. En anglais, chaque texte affiché est remplacé au moment où il entre dans la page :
+// une seule table à tenir, et les messages venus du moteur passent par le même chemin. {} capture un morceau variable,
+// lui-même traduit s'il est connu. Les motifs vont du plus précis au plus général.
+const EN = {
+  // barre latérale, playlist
+  "Nouvelle playlist": "New playlist", "Tableaux de musées": "Museum paintings", "Programmation": "Schedule", "Paramètres": "Settings",
+  "Se déconnecter": "Sign out", "Nom de la playlist": "Playlist name", "Ajouter des photos": "Add photos", "Supprimer la playlist": "Delete playlist",
+  "Photos de la playlist": "Playlist photos", "Playlist actuellement sur la TV": "Playlist currently on the TV", "Connecter la télé": "Connect the TV",
+  "Envoyer sur la TV": "Send to TV", "Annuler": "Cancel", "Fermer": "Close", "Supprimer": "Delete", "Réessayer": "Try again", "Terminé": "Done",
+  "Aucune playlist": "No playlist", "Crée ta première playlist, ajoute des photos, puis envoie-la sur ta Frame.": "Create your first playlist, add photos, then send it to your Frame.",
+  "Playlist vide": "Empty playlist", "Glisse des photos ici depuis Photos ou le Finder.": "Drag photos here from Photos or the Finder.", "Choisir des photos…": "Choose photos…",
+  "Dépose tes photos ici": "Drop your photos here", "Photo {}": "Photo {0}", "Retirer la photo {}": "Remove photo {0}",
+  "Supprimer la playlist ?": "Delete the playlist?", "« {} » sera supprimée de l'app (les photos déjà sur la TV ne bougent pas).": "“{0}” will be deleted from the app (photos already on the TV are left alone).",
+  "Crée d'abord une playlist, puis glisse tes photos dedans.": "Create a playlist first, then drag your photos into it.",
+  "Aucun fichier reçu. Depuis Photos, glisse les vignettes elles-mêmes, ou exporte-les d'abord.": "No file received. From Photos, drag the thumbnails themselves, or export them first.",
+  // envoi
+  "Ordre de lecture": "Playback order", "Aléatoire": "Shuffle", "Dans l'ordre": "In order", "Change toutes les": "Changes every", "Envoyer": "Send",
+  "1 jour": "1 day", "1 semaine": "1 week", "aléatoire": "shuffle", "dans l'ordre": "in order",
+  "TV introuvable : allume-la (le mode Art suffit) puis réessaie.": "TV not found: turn it on (Art mode is enough) and try again.",
+  "Envoi sur la TV": "Sending to the TV", "Connexion à la TV": "Connecting to the TV", "Lecture des photos déjà sur la TV": "Reading the photos already on the TV",
+  "Envoi des photos": "Sending the photos", "Retrait des photos hors playlist": "Removing photos outside the playlist", "Réglage du diaporama": "Setting up the slideshow",
+  "La TV accepte environ une photo toutes les 5 secondes : c'est long, et c'est normal. Garde l'app ouverte et la TV allumée.": "The TV takes about one photo every 5 seconds: it is slow, and that is normal. Keep the app open and the TV on.",
+  "environ {} s": "about {0} s", "environ {} min": "about {0} min", "Déjà toutes sur la TV": "All already on the TV", "photo {} sur {}": "photo {0} of {1}",
+  "arrêté à la {}": "stopped at {0}", "L'envoi s'est arrêté": "Sending stopped", "Erreur inconnue": "Unknown error", "Erreur inconnue.": "Unknown error.",
+  "{} Les photos déjà envoyées restent sur la TV : relance l'envoi pour reprendre là où il s'est arrêté.": "{0} Photos already sent stay on the TV: send again to resume where it stopped.",
+  "Remplacer les photos de la TV ?": "Replace the photos on the TV?",
+  "{} dans « Mes photos » n'a pas été ajoutée par cette app. Pour que la TV ne fasse tourner que cette playlist, elles seront supprimées définitivement de la TV (la TV ne permet pas de les récupérer). À ne faire que si tu as les originaux ailleurs.": "{0} in “My Photos” was not added by this app. For the TV to show only this playlist, it will be permanently deleted from the TV (the TV cannot bring it back). Only do this if you have the original elsewhere.",
+  "{} dans « Mes photos » n'ont pas été ajoutées par cette app. Pour que la TV ne fasse tourner que cette playlist, elles seront supprimées définitivement de la TV (la TV ne permet pas de les récupérer). À ne faire que si tu as les originaux ailleurs.": "{0} in “My Photos” were not added by this app. For the TV to show only this playlist, they will be permanently deleted from the TV (the TV cannot bring them back). Only do this if you have the originals elsewhere.",
+  "{} photo déjà présente": "{0} photo already", "{} photos déjà présentes": "{0} photos already", "Supprimer {} et envoyer": "Delete {0} and send",
+  "{} envoyée": "{0} sent", "{} envoyées": "{0} sent", "{} retirée": "{0} removed", "{} retirées": "{0} removed", "Rien à retirer": "Nothing to remove", "non démarré": "not started",
+  "C'est sur la TV": "It's on the TV",
+  "Les photos sont bien sur la TV, mais elle a retenu le diaporama « {} » au lieu de ton réglage. Renvoie la playlist pour réessayer, ou règle-le sur la TV : Art > Mes photos > Diaporama.": "The photos are on the TV, but it kept the slideshow “{0}” instead of your setting. Send the playlist again to retry, or set it on the TV: Art > My Photos > Slideshow.",
+  "La TV fait maintenant tourner cette playlist toute seule : tu peux fermer l'app et éteindre le Mac.": "The TV now runs this playlist on its own: you can close the app and turn off this computer.",
+  "La playlist est vide.": "The playlist is empty.", "Un envoi vers la télé est déjà en cours. Réessaie dans un instant.": "Something is already being sent to the TV. Try again in a moment.",
+  // ajout de photos
+  "Import de {}": "Importing {0}", "Ajout de {}": "Adding {0}", "dans « {} »": "into “{0}”", "Téléchargement depuis {}": "Downloading from {0}", "les musées": "the museums",
+  "Conversion au format de la TV (4K, JPEG)": "Converting to the TV format (4K, JPEG)", "Ajout à la playlist": "Adding to the playlist",
+  "Chaque tableau est téléchargé en haute définition, une fois pour toutes. Compte quelques secondes par tableau.": "Each painting is downloaded in high definition, once and for all. Allow a few seconds per painting.",
+  "Chaque photo est redimensionnée et convertie une fois pour toutes. Les photos HEIC ou très grandes prennent quelques secondes chacune.": "Each photo is resized and converted once and for all. HEIC or very large photos take a few seconds each.",
+  "{} sur {}": "{0} of {1}", "Les photos n'ont pas pu être ajoutées": "The photos could not be added", "Aucune photo ajoutée": "No photo added", "terminé": "done",
+  "{} photo ajoutée": "{0} photo added", "{} photos ajoutées": "{0} photos added", "{} ignorée": "{0} skipped", "{} ignorées": "{0} skipped",
+  "import impossible": "import failed", "format non reconnu": "unrecognised format", "{} : fichier trop gros": "{0}: file too large", "téléchargement impossible ({})": "download failed ({0})",
+  // explorer
+  "Catégories": "Categories", "Rechercher un artiste ou un mot du titre (en anglais) : Monet, bridge, Venice…": "Search an artist or a word of the title: Monet, bridge, Venice…",
+  "Rechercher un tableau": "Search a painting", "Importer": "Import", "Importer ces {}": "Import these {0}", "Époques": "Periods", "Époque": "Period", "Sujets": "Subjects", "Sujet": "Subject",
+  "Musées": "Museums", "Musée": "Museum", "Tous les musées": "All museums", "Tout": "All", "Tout effacer": "Clear all",
+  "Impossible de joindre les musées": "Could not reach the museums", "Aucun tableau": "No painting",
+  "Essaie avec moins de filtres, ou un mot en anglais : les musées décrivent leurs œuvres en anglais.": "Try fewer filters or another word.",
+  "{} affichés": "{0} shown", "domaine public": "public domain", "clique pour voir en grand": "click to view larger", "Chargement…": "Loading…", "Afficher plus de tableaux": "Show more paintings",
+  "Ajouter à": "Add to", "Nom de la playlist, puis Entrée": "Playlist name, then Enter", "Nom de la nouvelle playlist": "Name of the new playlist", "la playlist": "the playlist",
+  "Retiré de « {} »": "Removed from “{0}”", "Ajouté à « {} »": "Added to “{0}”", "Téléchargement en haute définition…": "Downloading in high definition…", "Échec : {}": "Failed: {0}",
+  "Impressionnisme": "Impressionism", "Post-impressionnisme": "Post-Impressionism", "Réalisme": "Realism", "Romantisme": "Romanticism", "École de Barbizon": "Barbizon school",
+  "Modernisme": "Modernism", "Néoclassicisme": "Neoclassicism", "Art naïf": "Naïve art", "Art japonais": "Japanese art", "Art chinois": "Chinese art",
+  "Paysages": "Landscapes", "Mer et bateaux": "Sea and boats", "Rivières": "Rivers", "Montagnes": "Mountains", "Arbres et forêts": "Trees and forests", "Ciels": "Skies",
+  "Fleurs": "Flowers", "Natures mortes": "Still lifes", "Animaux": "Animals", "Villes et bâtiments": "Cities and buildings", "Scènes de vie": "Everyday life", "Hiver": "Winter",
+  "Avant 1500": "Before 1500", "XVIe siècle": "16th century", "XVIIe siècle": "17th century", "XVIIIe siècle": "18th century", "XIXe siècle": "19th century", "XXe siècle": "20th century",
+  "Les musées ne répondent pas ({}). Vérifie ta connexion internet et réessaie.": "The museums are not answering ({0}). Check your internet connection and try again.",
+  "Le musée n'a pas renvoyé l'image.": "The museum did not return the image.", "Le musée n'a pas renvoyé une image utilisable.": "The museum did not return a usable image.",
+  "Tableau inconnu.": "Unknown painting.", "Adresse d'image refusée.": "Image address refused.", "Adresse d'image inattendue.": "Unexpected image address.", "Trop de redirections.": "Too many redirects.",
+  // télé
+  "Recherche de la télé…": "Looking for the TV…", "Plusieurs télés détectées": "Several TVs detected", "{} · à connecter": "{0} · not connected yet", "Télé hors ligne": "TV offline",
+  "Aucune télé détectée": "No TV detected", "Adresse {}": "Address {0}", "Clique pour rechercher à nouveau": "Click to search again", "Ta télé": "Your TV", "Utiliser": "Use", "Oublier cette télé": "Forget this TV", "Rechercher à nouveau": "Search again",
+  "Elle n'apparaît pas ? Saisis son adresse IP (visible sur la télé dans Paramètres > Connexion > Réseau > État du réseau).": "Not listed? Enter its IP address (shown on the TV under Settings > Connection > Network > Network Status).",
+  "Recherche des télés sur le réseau…": "Looking for TVs on the network…", "Recherche impossible.": "Search failed.", "Connectée": "Connected",
+  "Aucune The Frame trouvée. Allume-la (le mode Art suffit) et vérifie que tu es sur le même réseau qu'elle.": "No The Frame found. Turn it on (Art mode is enough) and check you are on the same network.",
+  "Ta télé est connectée.": "Your TV is connected.", "Ta télé connectée ne répond pas. Allume-la, ou oublie-la pour en connecter une autre.": "Your connected TV is not answering. Turn it on, or forget it to connect another one.",
+  "Plusieurs télés trouvées : choisis celle à connecter.": "Several TVs found: choose the one to connect.", "Télé trouvée : clique dessus pour la connecter.": "TV found: click it to connect.",
+  "{} retrouvée à l'adresse {}": "{0} found again at {1}", "Télé": "TV", "Oublier cette télé ?": "Forget this TV?", "Oublier": "Forget", "Télé oubliée": "TV forgotten",
+  "L'app n'aura plus l'autorisation de cette télé : il faudra la reconnecter (ou en connecter une autre) avec la télécommande.\n\nTes playlists et les images déjà sur la télé ne sont pas touchées.": "The app will lose its permission on this TV: you will have to connect it again (or connect another one) with the remote.\n\nYour playlists and the images already on the TV are left alone.",
+  "La première fois, la télé doit autoriser cette app. Ça prend une minute :\n\n1. Allume ta Frame (le mode Art suffit).\n2. Vérifie que le Mac est sur le même Wi-Fi qu'elle.\n3. Garde la télécommande en main : une demande va s'afficher sur la télé.\n\nSi macOS demande l'accès au réseau local, accepte : c'est ce qui permet de trouver la télé.": "The first time, the TV has to allow this app. It takes a minute:\n\n1. Turn on your Frame (Art mode is enough).\n2. Check this computer is on the same Wi-Fi.\n3. Keep the remote at hand: a request will show on the TV.\n\nIf macOS asks for local network access, accept: that is how the TV is found.",
+  "Connecter ta télé": "Connect your TV", "Connecter": "Connect", "Plus tard": "Later", "Connexion à ta télé": "Connecting to your TV", "À faire une seule fois": "Only needed once",
+  "Recherche de la télé sur le Wi-Fi": "Looking for the TV on the Wi-Fi", "Autorisation sur la télé": "Permission on the TV", "regarde ta télé": "look at your TV",
+  "{} trouvée": "{0} found", "Télé trouvée": "TV found", "Une demande s'affiche sur la télé : choisis « Autoriser » avec la télécommande. Tu as 30 secondes.": "A request is showing on the TV: choose “Allow” with the remote. You have 30 seconds.",
+  "La télé n'est pas connectée": "The TV is not connected", "Choisir la télé": "Choose the TV", "autorisée": "allowed", "Télé connectée": "TV connected",
+  "C'est fait pour de bon : tu peux maintenant envoyer une playlist.": "Done for good: you can now send a playlist.",
+  "Adresse invalide : attends quelque chose comme 192.168.1.20.": "Invalid address: something like 192.168.1.20 is expected.", "Cette adresse n'est pas sur ton réseau local.": "This address is not on your local network.",
+  "Cet appareil n'est pas une The Frame.": "This device is not a The Frame.", "Cette télé n'est pas celle qui est connectée. Oublie d'abord la télé actuelle.": "This is not the connected TV. Forget the current TV first.",
+  "Télé introuvable. Vérifie qu'elle est allumée (le mode Art suffit) et que cet appareil est sur le même réseau qu'elle.": "TV not found. Check it is on (Art mode is enough) and that this device is on the same network.",
+  "La télé n'a pas donné son autorisation : demande refusée, ou restée sans réponse plus de 30 secondes. Si tu as refusé par erreur, va sur la télé dans Paramètres > Connexion > Gestionnaire de périphériques externes > Liste des appareils, et autorise « FrameArt ».": "The TV did not give its permission: the request was refused, or left unanswered for more than 30 seconds. If you refused by mistake, go on the TV to Settings > Connection > External Device Manager > Device Connection Manager, and allow “FrameArt”.",
+  "Plusieurs The Frame trouvées : {}. Choisis-en une (--host IP).": "Several The Frame found: {0}. Choose one.",
+  "La TV appairée ne répond pas. Autre The Frame trouvée : {}. Allume la TV appairée, ou oublie-la pour en connecter une autre.": "The connected TV is not answering. Another The Frame was found: {0}. Turn on the connected TV, or forget it to connect another one.",
+  "TV {} injoignable : en veille ou éteinte ? Allume-la (mode Art suffit). Si son IP a changé, utilise --host IP.": "TV {0} unreachable: asleep or off? Turn it on (Art mode is enough).",
+  "Aucune The Frame trouvée (SSDP + mDNS). Utilise --host IP.": "No The Frame found.", "TV en veille ({}).": "TV asleep ({0}).",
+  "TV injoignable sur {} ({}). TV éteinte (veille profonde), mauvaise IP ou autre réseau ?": "TV unreachable at {0} ({1}). TV off (deep sleep), wrong IP or another network?",
+  "{} : échec après {} essais ({})": "{0}: failed after {1} tries ({2})", "Token refusé par la TV. Supprime {} puis `frame-art pair`.": "The TV refused the token. Forget the TV, then connect it again.",
+  // programmation (mode serveur)
+  "Chaque playlist a sa période de l'année. Le moment venu, le serveur l'envoie sur la télé.": "Each playlist has its period of the year. When the time comes, the server sends it to the TV.",
+  "Aucune période pour l'instant": "No period yet",
+  "Choisis une playlist et ses dates : « Hiver » de décembre à février, « Saint-Valentin » le 14 février…": "Choose a playlist and its dates: “Winter” from December to February, “Valentine's Day” on February 14…",
+  "L'année": "The year", "Aujourd'hui sur la télé": "On the TV today", "Aucune période : la télé garde ce qu'elle affiche.": "No period: the TV keeps what it is showing.",
+  "Quand deux périodes se chevauchent, la ligne du dessus passe devant. Glisse une ligne vers le haut ou le bas pour changer l'ordre.": "When two periods overlap, the upper line wins. Drag a line up or down to change the order.",
+  "Glisse pour changer l'ordre (ou Alt + flèche haut / bas)": "Drag to change the order (or Alt + up / down arrow)", "Zoom de la frise": "Timeline zoom",
+  "Clique sur une période pour la sélectionner : tu peux la déplacer, étirer ses bords, changer sa playlist, son ordre et son rythme. Glisse dans le vide pour en créer une.": "Click a period to select it: you can move it, stretch its edges, change its playlist, its order and its pace. Drag in an empty area to create one.",
+  "Zoom arrière": "Zoom out", "Zoom avant": "Zoom in", "Playlist de la période": "Playlist of the period", "Choisir les dates au calendrier": "Pick the dates in the calendar",
+  "Modifier la période": "Edit the period", "Modifier cette période": "Edit this period",
+  "Nouvelle période": "New period", "1. Quelle playlist ?": "1. Which playlist?", "2. Quels jours ?": "2. Which days?", "Retirer cette période": "Remove this period",
+  "Périodes": "Periods", "Ajouter une période": "Add a period", "Ajouter": "Add", "Retirer": "Remove", "Mois précédent": "Previous month", "Mois suivant": "Next month", "Jours du mois": "Days of the month",
+  "Janvier": "January", "Février": "February", "Mars": "March", "Avril": "April", "Mai": "May", "Juin": "June", "Juillet": "July", "Août": "August", "Septembre": "September", "Octobre": "October", "Novembre": "November", "Décembre": "December",
+  "Clique sur un jour du calendrier.": "Click a day in the calendar.", "Un seul jour. Clique sur un autre jour pour aller jusque-là.": "A single day. Click another day to extend the period up to it.",
+  "Choisis d'abord un jour dans le calendrier.": "Choose a day in the calendar first.",
+  "Sur la télé": "On the TV", "Deux périodes se chevauchent sur la même ligne.": "Two periods overlap on the same line.", "Rien de programmé": "Nothing scheduled", "Ajouter une playlist": "Add a playlist", "Aimant": "Snap",
+  "Aimant : les bords se collent aux mois et aux autres périodes": "Snap: edges stick to months and to other periods",
+  "Choisir les dates et l'affichage": "Choose the dates and display", "Ce qui passe à l'écran": "What is on screen",
+  "Glisse pour changer la priorité (ou Alt + flèche haut / bas)": "Drag to change the priority (or Alt + up / down arrow)", "3. Quel affichage ?": "3. How is it shown?", "Aujourd'hui": "Today",
+  "du {} au {}": "{0} to {1}", "le {}": "{0}", "Crée d'abord une playlist.": "Create a playlist first.",
+  "janv.": "Jan", "févr.": "Feb", "mars": "Mar", "avr.": "Apr", "mai": "May", "juin": "Jun", "juil.": "Jul", "août": "Aug", "sept.": "Sep", "oct.": "Oct", "nov.": "Nov", "déc.": "Dec",
+  "{} janv.": "Jan {0}", "{} févr.": "Feb {0}", "{} mars": "Mar {0}", "{} avr.": "Apr {0}", "{} mai": "May {0}", "{} juin": "Jun {0}", "{} juil.": "Jul {0}", "{} août": "Aug {0}", "{} sept.": "Sep {0}", "{} oct.": "Oct {0}", "{} nov.": "Nov {0}", "{} déc.": "Dec {0}",
+  "Dernier envoi programmé le {} : {}": "Last scheduled send on {0}: {1}", "réussi": "succeeded",
+  "Période invalide : il faut une playlist existante, une date de début et une date de fin.": "Invalid period: an existing playlist, a start date and an end date are required.",
+  "Des photos que l'app ne gère pas sont sur la télé : envoie une fois la playlist à la main.": "The TV holds photos this app does not manage: send the playlist once by hand.",
+  // paramètres
+  "Langue": "Language", "Collections supplémentaires": "More collections", "À propos": "About", "Rechercher une mise à jour": "Check for updates",
+  "Chicago, Cleveland et Washington sont inclus d'office. D'autres collections demandent une clé personnelle, gratuite : elle reste sur cet appareil et n'est envoyée qu'au service concerné.": "Chicago, Cleveland and Washington are built in. Other collections need a free personal key: it stays on this device and is only sent to the service it belongs to.",
+  "Collections de musées européens. Clé personnelle gratuite, réservée à ton usage : ne la partage pas.": "Collections of European museums. Free personal key, for your own use: do not share it.",
+  "Clé {} enregistrée.": "{0} key saved.", "Clé {} supprimée.": "{0} key removed.", "Clé enregistrée": "Key saved", "Colle ta clé ici": "Paste your key here", "Clé {}": "{0} key",
+  "Enregistrer": "Save", "Obtenir une clé": "Get a key", "Service inconnu.": "Unknown service.",
+  "Cette clé n'a pas la forme attendue (8 à 200 caractères, sans espace).": "This key does not look right (8 to 200 characters, no spaces).",
+  // pluriels et assemblages, en dernier
+  "{} tableau": "{0} painting", "{} tableaux": "{0} paintings", "{} photo": "{0} photo", "{} photos": "{0} photos",
+  "« {} »": "“{0}”", "{} · {}": "{0} · {1}", "{}, {}": "{0}, {1}", "{} : {}": "{0}: {1}",
+};
+const PATTERNS = Object.entries(EN).filter(([k]) => k.includes("{}"))
+  .map(([k, v]) => [new RegExp("^" + k.replace(/[.*+?^$()|[\]\\]/g, "\\$&").replace(/\{\}/g, "(.+?)") + "$", "s"), v]);
+let lang = "fr";
+
+function tr(s) {
+  const key = String(s).trim();
+  if (lang !== "en" || !key) return s;
+  let out = EN[key];
+  if (out === undefined) for (const [re, v] of PATTERNS) {
+    const m = key.match(re);
+    if (m) { out = v.replace(/\{(\d)\}/g, (_, i) => tr(m[Number(i) + 1])); break; }
+  }
+  return out === undefined ? s : String(s).replace(key, () => out);
+}
+
+const TEXT_ATTRS = ["title", "placeholder", "aria-label", "alt"];
+function localize(node) {  // translate="no" : noms choisis par l'utilisateur, jamais traduits
+  if (node.nodeType === 3) {
+    if (node.parentElement?.closest("[translate=no], script, style")) return;
+    const v = tr(node.nodeValue); if (v !== node.nodeValue) node.nodeValue = v;
+    return;
+  }
+  if (node.nodeType !== 1) return;
+  for (const el of [node, ...node.querySelectorAll("*")]) for (const a of TEXT_ATTRS) {
+    const v = el.getAttribute(a); if (v) { const w = tr(v); if (w !== v) el.setAttribute(a, w); }
+  }
+  const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) localize(walk.currentNode);
+}
+
+function useEnglish() {
+  lang = "en"; document.documentElement.lang = "en"; localize(document.body);
+  new MutationObserver((list) => { for (const m of list) { if (m.type === "childList") m.addedNodes.forEach(localize); else localize(m.target); } })
+    .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: TEXT_ATTRS });
+}
 
 function toast(msg, ms = 3500) {
   const t = $("toast"); t.textContent = msg; t.classList.add("show");
@@ -465,14 +794,21 @@ function renderLists() {
   for (const p of state.playlists) {
     const li = document.createElement("li"), b = document.createElement("button");
     b.type = "button";
-    b.innerHTML = `<span class="name"></span>${p.id === state.active ? '<span class="live" title="Playlist actuellement sur la TV">TV</span>' : ""}<span class="meta"></span>`;
+    b.innerHTML = `<span class="name" translate="no"></span>${p.id === state.active ? '<span class="live" title="Playlist actuellement sur la TV">TV</span>' : ""}<span class="meta"></span>`;
     b.querySelector(".name").textContent = p.name;
     b.querySelector(".meta").textContent = p.count;
-    b.setAttribute("aria-current", String(!explore && p.id === current?.id));
+    b.setAttribute("aria-current", String(!explore && !page && p.id === current?.id));
     b.onclick = () => open(p.id);
+    if (!$("plan-open").hidden) {  // mode serveur : la playlist se glisse sur la timeline de la programmation
+      b.draggable = true;
+      b.ondragstart = (e) => startDrag(e, p);
+      b.ondragend = () => { dragPid = null; };
+    }
     li.append(b); ul.append(li);
   }
   $("explore").setAttribute("aria-current", String(!!explore));
+  $("settings-open").setAttribute("aria-current", String(page === "prefs"));
+  $("plan-open").setAttribute("aria-current", String(page === "plan"));
 }
 
 // ------------------------------------------------------------ explorer : une base de tableaux de musées
@@ -504,7 +840,7 @@ function showPreview(t) {
 
 async function openExplorer() {
   if (working) return;
-  explore = finder; renderLists(); render();
+  explore = finder; page = ""; renderLists(); render();
   if (!facets) {
     try { const r = await api.museum_facets(); if (r && !r.error) facets = r; } catch (e) { /* réessai à la prochaine ouverture */ }
     if (explore) render();
@@ -732,7 +1068,7 @@ function openViewer(t) {  // vignette tout de suite, puis l'image en grand (gard
 async function importExplore() {
   const works = [...finder.works];
   if (!works.length || working) return;
-  const p = await call("create", finder.style[0] || finder.subject[0] || finder.q || finder.period[0] || "Tableaux de musées");
+  const p = await call("create", tr(finder.style[0] || finder.subject[0] || finder.q || finder.period[0] || "Tableaux de musées"));
   explore = null;
   await refresh(p.id);
   importPhotos(works.map((t) => ({ name: t.title, preview: t.preview, load: () => api.import_work(t.id, t.caption) })), "les musées");
@@ -750,7 +1086,7 @@ async function refresh(selectId) {
 
 async function open(id) {
   const meta = state.playlists.find((p) => p.id === id);
-  explore = null;
+  explore = null; page = "";
   if (current?.id !== id && meta) {  // squelette pendant le chargement des vignettes
     current = { id, name: meta.name, photos: [], thumbs: [], shuffle: true, interval: 1440, loading: meta.count };
     renderLists(); render();
@@ -775,7 +1111,7 @@ function tile(t, i) {
 function render() {
   const has = !!current, loading = has && current.loading !== undefined;
   const main = document.querySelector("main");
-  main.classList.toggle("explore", !!explore); main.classList.toggle("none", !has && !explore);
+  main.classList.toggle("prefs", page === "prefs"); main.classList.toggle("plan", page === "plan"); main.classList.toggle("explore", !!explore); main.classList.toggle("none", !has && !explore && !page);
   for (const id of ["title", "del", "shuffle", "ordered", "interval", "add"]) $(id).disabled = !has || loading;
   $("push").disabled = !has || loading || !current.photos.length;
   const grid = $("grid"); grid.replaceChildren(); grid.className = "";
@@ -815,51 +1151,442 @@ function showTV(state, text, title = "") {  // textContent : le nom de la télé
   tv.className = state; tv.title = title; tv.innerHTML = TV_ICON; tv.append(label, dot);
 }
 
+let tvMisses = 0;  // recherches d'affilée sans télé : au bout de 3, on arrête de chercher tout seul
+
 async function tvStatus() {
   const s = await api.tv_status();
+  tvMisses = s.online ? 0 : tvMisses + 1;
   showTV(s.online && s.paired ? "on" : s.online || s.choose ? "" : "off",
          s.choose ? "Plusieurs télés détectées" : s.online ? (s.paired ? s.name || "The Frame" : `${s.name || "The Frame"} · à connecter`)
-         : s.paired ? "Télé hors ligne" : "Aucune télé détectée", s.error || (s.host ? `Adresse ${s.host}` : ""));
+         : s.paired ? "Télé hors ligne" : "Aucune télé détectée", s.host ? `Adresse ${s.host}` : s.choose ? "" : "Clique pour rechercher à nouveau");
   $("pair").hidden = s.paired;
   return s;
 }
 
 // ------------------------------------------------------------ mode serveur : programmation
 
-const DAYS = ["lun", "mar", "mer", "jeu", "ven", "sam", "dim"];
-let planRules = [];
+// Chaque playlist a sa période de l'année ; le serveur calcule ce qui passe à l'écran, l'interface le dessine.
+const MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
+const MONTH_DAYS = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];  // année bissextile, comme le serveur
+const COLORS = ["#ffb38a", "#9ec5ff", "#b9e3a6", "#f7a8c8", "#ffe08a", "#c9b3ff", "#8fdcd3", "#f2b6a0"];
+const pct = (days) => `${days / 3.66}%`;
+const dayLabel = (md) => `${Number(md.slice(3))} ${MONTHS[Number(md.slice(0, 2)) - 1]}`;
+const TRASH = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5M6.8 7v4M9.2 7v4"/></svg>';
+const PENCIL = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.8 2.7l2.5 2.5-7.6 7.6-3.2.7.7-3.2zM9.4 4.1l2.5 2.5"/></svg>';
+let planData = null, friseZoom = 1, selected = null;  // selected : rang de la période sélectionnée sur la frise
+let planRules = [], editing = null;  // editing : rang de la période ouverte dans la fenêtre, null pour une nouvelle
+const dayToMd = (day) => { let m = 0; while (day > MONTH_DAYS[m]) day -= MONTH_DAYS[m++]; return `${String(m + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`; };
 
-async function renderPlan(note) {
-  const r = await api.schedule_get().catch(() => ({})), ul = $("plan-list");
-  planRules = r.rules || []; ul.replaceChildren();
+const shots = new Map();  // vignettes des playlists déjà montrées dans l'aperçu
+const undo = [], redo = [];  // états précédents de la programmation, pour Cmd/Ctrl + Z
+function startDrag(e, p) {  // une playlist part vers la timeline : sous le pointeur, une petite étiquette à sa couleur
+  dragPid = p.id; e.dataTransfer.setData("text/plain", p.name); e.dataTransfer.effectAllowed = "copy";
+  const chip = Object.assign(document.createElement("div"), { className: "dragchip", textContent: p.name, translate: false });
+  chip.style.setProperty("--c", COLORS[state.playlists.indexOf(p) % COLORS.length]);
+  document.body.append(chip); e.dataTransfer.setDragImage(chip, 14, 14); setTimeout(() => chip.remove());
+}
+let popIndex = null;  // période tout juste ajoutée : elle apparaît avec un petit rebond
+const shotsOf = (pid) => shots.get(pid) || shots.set(pid, api.playlist(pid).then((p) => p?.thumbs || [], () => [])).get(pid);
+let peek = null;  // playlist cliquée dans le chutier : l'aperçu la montre jusqu'au prochain geste sur la timeline
+let playDay = null, snapOn = true, dragPid = null, shownPid, showTimer = 0;  // playDay : jour de la tête de lecture
+
+async function renderPlan(note, fresh) {
+  const r = fresh || await api.schedule_get().catch((e) => ({ error: String(e?.message || e) }));
+  planRules = r.rules || []; planData = r;
+  if (selected >= planRules.length) selected = null;
+  playDay ??= r.day || 1;
   const names = Object.fromEntries(state.playlists.map((p) => [p.id, p.name]));
-  planRules.forEach((rule, i) => {
-    const li = document.createElement("li"), del = Object.assign(document.createElement("button"), { type: "button", textContent: "Retirer" });
-    li.innerHTML = `<span class="name"></span><span class="meta"></span>`;
-    li.querySelector(".name").textContent = `${rule.time} · ${names[rule.playlist] || "playlist supprimée"}`;
-    li.querySelector(".meta").textContent = rule.days.length === 7 ? "tous les jours" : rule.days.map((d) => DAYS[d]).join(", ");
+  const color = (i) => COLORS[state.playlists.findIndex((p) => p.id === planRules[i].playlist) % COLORS.length];
+  const el = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text ?? "" });
+  const period = (rule) => rule.start === rule.end ? `le ${dayLabel(rule.start)}` : `du ${dayLabel(rule.start)} au ${dayLabel(rule.end)}`;
+  const every = (v) => LABELS[v] || `${v} min`;
+  $("plan-note").textContent = note ?? (r.error || (r.last?.error ? `Dernier envoi programmé le ${r.last.at} : ${r.last.error}` : ""));
+  $("plan-pl").replaceChildren(...state.playlists.map((p) => new Option(p.name, p.id)));
+  $("plan-every").replaceChildren(...state.intervals.map((v) => new Option(every(v), v)));
+
+  // la timeline : des pistes comme sur une table de montage ; celle du dessus passe devant
+  const frise = $("frise"), keep = frise.querySelector(".scroll")?.scrollLeft || 0; frise.replaceChildren();
+  const heads = el("div", "heads"), scroll = el("div", "scroll"), wide = el("div", "wide"), ruler = el("div", "ruler"); wide.style.width = `${friseZoom * 100}%`;
+  const months = el("div", "months"); MONTHS.forEach((m, i) => { const s = el("span", ""); s.append(el("b", "", m)); s.style.width = pct(MONTH_DAYS[i]); months.append(s); });
+  const days = el("div", "days"); days.classList.toggle("show", friseZoom >= 4); days.classList.toggle("all", friseZoom >= 8);
+  for (const n of MONTH_DAYS) for (let d = 1; d <= n; d++) days.append(el("span", d % 7 === 1 ? "" : "d", d));
+  ruler.append(months, days);
+  const onair = el("div", "onair"); onair.title = "Ce qui passe à l'écran";
+  onair.innerHTML = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3.5" width="12" height="8" rx="1.5"/><path d="M6 13.5h4"/></svg>'; heads.append(el("div", "corner"), onair);
+  const track = el("div", "track"), bars = (r.bars || []).map((b) => [...b]), lanes = [];  // barre : [premier jour, durée, piste]
+  const used = bars.reduce((n, b) => Math.max(n, b[2] + 1), 0), tracks = Math.min(20, used + 1);  // une piste libre en bas, pour y déposer
+  const mod = (x) => (x % 366 + 366) % 366, wrap = (day) => mod(day - 1) + 1;
+  const hits = (a, b) => mod(a[0] - b[0]) < b[1] || mod(b[0] - a[0]) < a[1];
+  const free = (i, cand) => cand[2] !== null && !bars.some((b, j) => j !== i && b[2] === cand[2] && hits(b, cand));  // pas deux périodes au même endroit d'une piste
+  const ruleOf = (i) => ({ ...planRules[i], start: dayToMd(bars[i][0]), end: dayToMd(wrap(bars[i][0] + bars[i][1] - 1)), track: bars[i][2] });
+  const moveTrack = (t, to) => {  // remonter une piste la rend prioritaire
+    if (to === t || to < 0 || to >= used) return;
+    const order = [...Array(used).keys()]; order.splice(to, 0, ...order.splice(t, 1));
+    return savePlan(planRules.map((rule) => ({ ...rule, track: order.indexOf(rule.track) })));
+  };
+  for (let t = 0; t < tracks; t++) {
+    const head = el("button", t < used ? "head" : "head spare"); head.type = "button"; head.dataset.t = t;
+    if (t < used) {
+      head.innerHTML = '<svg class="drag" viewBox="0 0 8 14" aria-hidden="true"><circle cx="2" cy="2" r="1.2"/><circle cx="6" cy="2" r="1.2"/><circle cx="2" cy="7" r="1.2"/><circle cx="6" cy="7" r="1.2"/><circle cx="2" cy="12" r="1.2"/><circle cx="6" cy="12" r="1.2"/></svg>';
+      head.append(t + 1); head.title = "Glisse pour changer la priorité (ou Alt + flèche haut / bas)";
+      head.onkeydown = async (e) => {
+        if (!e.altKey || !["ArrowUp", "ArrowDown"].includes(e.key)) return;
+        e.preventDefault(); const to = t + (e.key === "ArrowUp" ? -1 : 1);
+        await moveTrack(t, to); $("frise").querySelector(`.head[data-t="${to}"]`)?.focus();
+      };
+    } else head.tabIndex = -1;
+    heads.append(head); lanes[t] = el("div", "lane"); track.append(lanes[t]);
+  }
+  let drawn = false;
+  const place = (i) => {  // (re)dessine la barre d'une période sur sa piste
+    track.querySelectorAll(`.bar[data-i="${i}"]`).forEach((n) => n.remove());
+    const [first, len, lane] = bars[i], pieces = first + len - 1 > 366 ? [[first, 367 - first], [1, first + len - 367]] : [[first, len]];  // enjambe le Nouvel An
+    pieces.forEach(([from, days], k) => {
+      const bar = el("button", i === selected ? "bar on" : "bar"); if (i === popIndex && !drawn) bar.classList.add("pop"); bar.type = "button"; bar.translate = false;
+      if (days * friseZoom >= 20) bar.append(el("span", "name", names[planRules[i].playlist]));
+      bar.dataset.i = i; bar.style.cssText = `left:${pct(from - 1)};width:${pct(days)};--c:${color(i)}`;
+      bar.title = `${names[planRules[i].playlist]} · ${tr(period(ruleOf(i)))}`;  // traduit ici : le nom de la playlist ne doit pas l'être
+      bar.onclick = (e) => { if (!e.detail) select(i); };  // au clavier ; à la souris, c'est le pointeur qui décide
+      if (!k) bar.append(el("span", "grip start"));
+      if (k === pieces.length - 1) bar.append(el("span", "grip end"));
+      lanes[lane].append(bar);
+    });
+    if (drawn) shade();  // pendant un déplacement : priorités et bande du bas suivent
+  };
+  const topAt = (d) => bars.reduce((best, b, i) => mod(d - b[0]) < b[1] && (best === null || b[2] < bars[best][2]) ? i : best, null);
+  const result = el("div", "result");
+  const shade = () => {  // ce qui passe vraiment : la piste la plus haute qui couvre le jour ; le reste des barres est voilé
+    track.querySelectorAll(".dim").forEach((n) => n.remove()); result.replaceChildren();
+    const top = [null]; for (let d = 1; d <= 366; d++) top[d] = topAt(d);
+    const runs = (keep, draw) => { for (let d = 1, from = 0; d <= 367; d++) { const ok = d <= 366 && keep(d); if (ok && !from) from = d; if (!ok && from) { draw(from, d - from); from = 0; } } };
+    bars.forEach((b, i) => {
+      runs((d) => top[d] === i, (from, n) => { const seg = el("i", ""); seg.style.cssText = `left:${pct(from - 1)};width:${pct(n)};--c:${color(i)}`; result.append(seg); });
+      runs((d) => top[d] !== i && mod(d - b[0]) < b[1], (from, n) => { const veil = el("div", "dim"); veil.style.cssText = `left:${pct(from - 1)};width:${pct(n)}`; lanes[b[2]].append(veil); });
+    });
+  };
+  bars.forEach((_, i) => place(i)); shade(); drawn = true; popIndex = null; track.prepend(result);
+  if (r.day) { const line = el("div", "today"); line.style.left = pct(r.day - .5); line.title = "Aujourd'hui"; track.append(line); }
+  const heads2 = [el("div", "play"), el("div", "play")]; ruler.append(heads2[0]); track.append(heads2[1]);
+  wide.append(ruler, track); scroll.append(wide); frise.append(heads, scroll);
+  scroll.scrollLeft = keep;
+  $("zoom-out").disabled = friseZoom <= 1; $("zoom-in").disabled = friseZoom >= 12; $("zoom-range").value = Math.log(friseZoom) / Math.log(12) * 100;
+
+  // l'aperçu : ce que la télé montrera le jour de la tête de lecture
+  const preview = async () => {
+    const i = topAt(playDay), pid = peek ?? (i === null ? null : planRules[i].playlist), name = $("plan-name");
+    $("plan-date").textContent = peek ? "" : dayLabel(dayToMd(playDay));
+    [...$("plan-bin").children].forEach((c) => c.classList.toggle("on", c.dataset.pid === peek));
+    name.textContent = pid ? names[pid] : tr("Rien de programmé"); name.classList.toggle("none", !pid);
+    if (pid === shownPid) return;
+    shownPid = pid; clearInterval(showTimer);
+    const imgs = $("plan-tv").querySelectorAll("img"), strip = $("plan-thumbs"); strip.replaceChildren(); imgs.forEach((im) => im.classList.remove("on"));
+    if (!pid) return;
+    const list = await shotsOf(pid); let k = 0, front = 0;
+    if (shownPid !== pid) return;  // la tête de lecture est déjà ailleurs
+    const show = (n) => {
+      if (!list.length) return;
+      k = n % list.length; front = 1 - front; imgs[front].src = list[k].src; imgs[front].classList.add("on"); imgs[1 - front].classList.remove("on");
+      [...strip.children].forEach((c, j) => c.classList.toggle("on", j === k));
+    };
+    list.slice(0, 12).forEach((t, j) => { const im = el("img", ""); im.src = t.src; im.alt = ""; im.onclick = () => show(j); strip.append(im); });
+    show(0);
+    showTimer = setInterval(() => page === "plan" ? show(k + 1) : clearInterval(showTimer), 3000);  // un petit diaporama, comme sur la télé
+  };
+  const movePlay = (day) => { playDay = day; peek = null; heads2.forEach((h) => { h.style.left = pct(day - .5); }); preview(); };
+  const addPeriod = (pid, day, tgt) => {  // un mois à partir de ce jour, sur une piste ou sur une nouvelle piste ouverte au rang tgt.insert
+    const k = tgt.insert, rule = { playlist: pid, start: dayToMd(day), end: dayToMd(wrap(day + 29)), track: k ?? tgt.lane };
+    selected = popIndex = planRules.length; playDay = day; peek = null;
+    savePlan([...planRules.map((old) => k !== undefined && old.track >= k ? { ...old, track: old.track + 1 } : old), rule], true);
+  };
+  // le chutier : toutes les playlists, à regarder (clic), à poser à la tête de lecture (double-clic) ou à glisser sur la timeline
+  $("plan-bin").replaceChildren(...state.playlists.map((p, n) => {
+    const card = el("button", ""), img = el("img", ""), name = el("b", ""), sw = el("span", "swatch");
+    card.type = "button"; card.dataset.pid = p.id; card.draggable = true; card.translate = false; img.alt = ""; img.draggable = false;
+    sw.style.setProperty("--c", COLORS[n % COLORS.length]); name.append(sw, p.name); card.append(img, name, el("small", "", p.count));
+    shotsOf(p.id).then((list) => { if (list[0]) img.src = list[0].src; });
+    card.onclick = () => { peek = p.id; preview(); };
+    card.ondblclick = () => addPeriod(p.id, playDay, free(null, [playDay, 30, tracks - 1]) ? { lane: tracks - 1 } : { insert: 0 });
+    card.ondragstart = (e) => { startDrag(e, p); card.classList.add("away"); };
+    card.ondragend = () => { dragPid = null; card.classList.remove("away"); };
+    return card;
+  }));
+  const keepPeek = peek; movePlay(playDay); if (keepPeek) { peek = keepPeek; preview(); }
+
+  // le détail de la période sélectionnée : sa playlist, son ordre, son rythme, ses dates
+  const select = (i) => {
+    selected = i;
+    track.querySelectorAll(".bar").forEach((n) => n.classList.toggle("on", Number(n.dataset.i) === i));
+    const panel = $("plan-sel"); panel.replaceChildren(); panel.hidden = i === null;
+    if (i === null) return;
+    const rule = planRules[i], edit = el("button", ""), del = el("button", ""), row = el("div", "row"), foot = el("div", "row");
+    const choice = (label, options, value, key, cast) => {
+      const pick = el("select", ""); pick.setAttribute("aria-label", label); pick.title = label;
+      pick.append(...options.map(([v, text]) => new Option(text, v))); pick.value = value;
+      pick.onchange = () => savePlan(planRules.map((old, j) => j === i ? { ...old, [key]: cast(pick.value) } : old));
+      return pick;
+    };
+    const pick = choice("Playlist de la période", state.playlists.map((p) => [p.id, p.name]), rule.playlist, "playlist", String); pick.translate = false;
+    edit.type = "button"; edit.innerHTML = PENCIL; edit.title = "Choisir les dates au calendrier"; edit.setAttribute("aria-label", "Choisir les dates au calendrier");
+    edit.onclick = () => openPeriod(planRules[i], i);
+    del.type = "button"; del.innerHTML = TRASH; del.title = "Retirer cette période"; del.setAttribute("aria-label", "Retirer cette période");
     del.onclick = () => savePlan(planRules.filter((_, j) => j !== i));
-    li.append(del); ul.append(li);
-  });
-  $("plan-pl").replaceChildren(...state.playlists.map((p) => Object.assign(document.createElement("option"), { value: p.id, textContent: p.name })));
-  $("plan-note").textContent = note ?? (r.error || (r.last ? `Dernier envoi programmé le ${r.last.at} : ${r.last.error || "réussi"}` : planRules.length ? "" : "Aucune programmation pour l'instant."));
+    row.append(choice("Ordre de lecture", [["1", "Aléatoire"], ["", "Dans l'ordre"]], rule.shuffle ? "1" : "", "shuffle", Boolean),
+               choice("Change toutes les", state.intervals.map((v) => [v, every(v)]), rule.interval, "interval", Number));
+    foot.className = "row foot"; foot.append(el("span", "when", period(ruleOf(i))), edit, del);
+    const sw = el("span", "swatch"); sw.style.setProperty("--c", color(i));
+    panel.append(sw, pick, row, foot);
+  };
+  select(selected);
+
+  // la souris : glisser une barre la déplace (d'une piste à l'autre aussi), ses bords l'étirent ; l'aimant colle aux mois, aux autres barres et à la tête de lecture
+  let drag = null;
+  const tip = el("span", "tip");
+  const dayAt = (e) => { const box = track.getBoundingClientRect(); return Math.min(366, Math.max(1, Math.floor((e.clientX - box.left) / box.width * 366) + 1)); };
+  const laneAt = (e) => { const t = lanes.findIndex((l) => { const b = l.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom; }); return t < 0 ? null : t; };
+  const edges = (skip) => { let sum = 0; return [0, ...MONTH_DAYS.map((n) => sum += n), playDay - 1, playDay, ...bars.flatMap((b, j) => j === skip ? [] : [b[0] - 1, mod(b[0] - 1 + b[1])])]; };
+  const snap = (x, list) => {  // le bord aimanté le plus proche, à moins de 8 pixels ; sinon rien
+    if (!snapOn) return null;
+    const reach = 8 / track.getBoundingClientRect().width * 366;
+    return list.reduce((best, c) => Math.abs(c - x) <= reach && (best === null || Math.abs(c - x) < Math.abs(best - x)) ? c : best, null);
+  };
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  // où tombe ce qu'on glisse : sur une piste, ou entre deux (près d'un bord, ou si la place est prise) : une nouvelle piste s'ouvre là
+  const line = el("div", "drop"); let aimed = null;  // aimed : rang d'insertion en cours
+  const lineTop = (k) => k < tracks ? lanes[k].offsetTop : lanes[tracks - 1].offsetTop + lanes[tracks - 1].offsetHeight;
+  const target = (e, first, len, skip) => {
+    const t = laneAt(e); let k = null;
+    if (t === null) { if (e.clientY >= lanes[0].getBoundingClientRect().top) return { lane: tracks - 1 }; k = 0; }
+    else { const box = lanes[t].getBoundingClientRect(), off = e.clientY - box.top; k = off < (aimed === t ? 16 : 9) ? t : off > box.height - (aimed === t + 1 ? 16 : 9) ? t + 1 : free(skip, [first, len, t]) ? null : t; }
+    if (k === null) return { lane: t };
+    if (k >= used && used < tracks) return { lane: tracks - 1 };  // sous la dernière : la piste libre
+    return { insert: k };
+  };
+  const aim = (tgt) => {
+    lanes.forEach((l, t) => l.classList.toggle("over", tgt.lane === t)); track.classList.toggle("dragging", !!drag?.live);
+    aimed = tgt.insert ?? null;
+    if (tgt.insert === undefined) line.remove(); else { line.style.top = `${lineTop(tgt.insert)}px`; if (line.parentNode !== track) track.append(line); }
+  };
+  let auto = 0;
+  const edgeScroll = (e, again) => {  // zoomé : près d'un bord, la timeline défile et le geste continue
+    clearTimeout(auto);
+    const box = scroll.getBoundingClientRect(), dir = e.clientX < box.left + 40 ? -1 : e.clientX > box.right - 40 ? 1 : 0;
+    if (dir && scroll.scrollLeft + dir >= 0 && scroll.scrollLeft + dir <= scroll.scrollWidth - scroll.clientWidth) auto = setTimeout(() => { scroll.scrollLeft += dir * 14; again(e); }, 30);
+  };
+  track.onpointerdown = (e) => {
+    if (e.button) return;
+    const bar = e.target.closest(".bar"), i = bar ? Number(bar.dataset.i) : null;
+    drag = { x: e.clientX, y: e.clientY, from: dayAt(e), i, was: bar && [...bars[i]], list: edges(i), mode: !bar ? "none" : e.target.classList.contains("start") ? "start" : e.target.classList.contains("end") ? "end" : "move" };
+  };
+  track.onpointermove = (e) => {
+    if (!drag || drag.i === null) return;
+    if (!drag.live) {
+      if (Math.abs(e.clientX - drag.x) < 4 && Math.abs(e.clientY - drag.y) < 4) return;  // en dessous, c'est un clic
+      drag.live = true; track.setPointerCapture(e.pointerId); select(drag.i);
+    }
+    edgeScroll(e, track.onpointermove);
+    const delta = dayAt(e) - drag.from, [first, len, lane] = drag.was;
+    let cand;
+    if (drag.mode === "move") {
+      let left = first - 1 + delta;  // bords en jours depuis le 1er janvier
+      const a = snap(mod(left), drag.list), b = snap(mod(left + len), drag.list);
+      if (a !== null && (b === null || Math.abs(a - mod(left)) <= Math.abs(b - mod(left + len)))) left += a - mod(left);
+      else if (b !== null) left += b - mod(left + len);
+      const tgt = target(e, wrap(left + 1), len, drag.i);
+      drag.insert = tgt.insert ?? null; aim(tgt);
+      cand = [wrap(left + 1), len, tgt.lane ?? bars[drag.i][2]];
+    } else if (drag.mode === "start") {
+      let shift = clamp(delta, len - 366, len - 1);  // le début ne dépasse pas la fin
+      const a = snap(mod(first - 1 + shift), drag.list); if (a !== null) shift = clamp(shift + a - mod(first - 1 + shift), len - 366, len - 1);
+      cand = [wrap(first + shift), len - shift, lane];
+    } else {
+      let n = clamp(len + delta, 1, 366);
+      const b = snap(mod(first - 1 + n), drag.list); if (b !== null) n = clamp(n + b - mod(first - 1 + n), 1, 366);
+      cand = [first, n, lane];
+    }
+    if (drag.insert == null && !free(drag.i, cand)) return;  // deux périodes ne se superposent pas sur une piste
+    bars[drag.i] = cand; place(drag.i);
+    tip.textContent = period(ruleOf(drag.i)); tip.style.left = pct(dayAt(e) - .5); ruler.append(tip);
+    $("plan-sel").querySelector(".when").textContent = tip.textContent;
+  };
+  track.onpointerup = (e) => {
+    const d = drag; drag = null; tip.remove(); aim({}); clearTimeout(auto);
+    if (!d) return;
+    if (!d.live) { select(d.i); movePlay(dayAt(e)); }  // simple clic : sélectionne (ou désélectionne) et pose la tête de lecture
+    else if (d.insert != null) savePlan(planRules.map((old, j) => j === d.i ? { ...ruleOf(d.i), track: d.insert } : { ...old, track: old.track + (old.track >= d.insert) }));  // une piste s'ouvre à cet endroit
+    else if (!free(d.i, bars[d.i])) renderPlan(undefined, planData);  // lâchée sur une place prise : elle revient
+    else if (String(bars[d.i]) !== String(d.was)) savePlan(planRules.map((old, j) => j === d.i ? ruleOf(d.i) : old));
+  };
+  track.onpointercancel = () => { if (drag?.was) { bars[drag.i] = drag.was; place(drag.i); } tip.remove(); drag = null; aim({}); clearTimeout(auto); };
+  track.onkeydown = async (e) => {  // flèches : un jour (Maj : une semaine, Alt : seulement la fin), haut/bas : change de piste, Suppr : retire
+    if (selected === null || !e.target.closest(".bar")) return;
+    const [first, len, lane] = bars[selected], step = (e.key === "ArrowLeft" ? -1 : 1) * (e.shiftKey ? 7 : 1);
+    const cand = e.key === "Delete" || e.key === "Backspace" ? null
+      : e.key === "ArrowUp" || e.key === "ArrowDown" ? [first, len, lane + (e.key === "ArrowUp" ? -1 : 1)]
+      : e.key !== "ArrowLeft" && e.key !== "ArrowRight" ? undefined
+      : e.altKey ? [first, clamp(len + step, 1, 366), lane] : [wrap(first + step), len, lane];
+    if (cand === undefined) return;
+    e.preventDefault();
+    if (cand === null) return savePlan(planRules.filter((_, j) => j !== selected));
+    if (cand[2] < 0 || cand[2] >= tracks || !free(selected, cand)) return;
+    bars[selected] = cand;
+    await savePlan(planRules.map((old, j) => j === selected ? ruleOf(selected) : old));
+    $("frise").querySelector(`.bar[data-i="${selected}"]`)?.focus();
+  };
+
+  // la tête de lecture se glisse dans la règle
+  let scrub = false;
+  ruler.onpointerdown = (e) => { if (e.button) return; scrub = true; ruler.setPointerCapture(e.pointerId); movePlay(dayAt(e)); };
+  ruler.onpointermove = (e) => { if (scrub) { edgeScroll(e, ruler.onpointermove); movePlay(dayAt(e)); } };
+  ruler.onpointerup = ruler.onpointercancel = () => { scrub = false; clearTimeout(auto); };
+
+  // glisser le numéro d'une piste vers le haut ou le bas change la priorité
+  let lift = null;
+  const rankAt = (e) => { const first = heads.querySelector(".head").getBoundingClientRect(); return clamp(Math.round((e.clientY - first.top) / first.height), 0, used); };
+  heads.onpointerdown = (e) => { const head = e.target.closest(".head:not(.spare)"); if (head && !e.button) lift = { y: e.clientY, t: Number(head.dataset.t), head }; };
+  heads.onpointermove = (e) => {
+    if (!lift) return;
+    if (!lift.line) {
+      if (Math.abs(e.clientY - lift.y) < 5) return;
+      lift.line = el("div", "drop"); heads.append(lift.line); lift.head.classList.add("moving"); heads.setPointerCapture(e.pointerId);
+    }
+    lift.to = rankAt(e); lift.line.style.top = `${heads.querySelector(".corner").offsetHeight + onair.offsetHeight + lift.to * lift.head.offsetHeight}px`;
+  };
+  heads.onpointerup = heads.onpointercancel = (e) => {
+    const l = lift; lift = null; if (!l?.line) return;
+    l.line.remove(); l.head.classList.remove("moving");
+    if (e.type === "pointerup") moveTrack(l.t, l.to > l.t ? l.to - 1 : l.to);  // la piste retirée décale celles d'après
+  };
+
+  // une playlist glissée depuis la barre de gauche se pose pour un mois, là où on la lâche
+  const ghost = el("div", "ghost");
+  track.ondragover = (e) => {
+    if (!dragPid) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = "copy";
+    const day = dayAt(e), tgt = target(e, day, 30, null); aim(tgt);
+    ghost.style.setProperty("--c", COLORS[state.playlists.findIndex((p) => p.id === dragPid) % COLORS.length]);
+    ghost.style.left = pct(day - 1); ghost.style.width = pct(Math.min(30, 367 - day));
+    const home = tgt.insert === undefined ? lanes[tgt.lane] : track;
+    ghost.style.top = tgt.insert === undefined ? "" : `${lineTop(tgt.insert) - 15}px`;
+    if (ghost.parentNode !== home) home.append(ghost);  // à cheval sur le trait : elle ira entre les deux
+  };
+  track.ondragleave = (e) => {  // seulement en sortant vraiment de la timeline, pas en passant d'une piste à l'autre
+    const box = track.getBoundingClientRect();
+    if (e.clientX <= box.left || e.clientX >= box.right || e.clientY <= box.top || e.clientY >= box.bottom) { ghost.remove(); aim({}); }
+  };
+  track.ondrop = (e) => {
+    if (!dragPid) return;
+    e.preventDefault(); e.stopPropagation(); ghost.remove(); aim({});
+    addPeriod(dragPid, dayAt(e), target(e, dayAt(e), 30, null));
+  };
 }
 
-async function savePlan(rules) {
+function openPeriod(preset = null, index = null) {  // le bouton + : une playlist suffit, les dates sont facultatives ; le crayon : la période à modifier
+  if (!state.playlists.length) { toast("Crée d'abord une playlist."); return; }
+  editing = index;
+  cal.start = preset?.start ?? null; cal.end = preset && preset.end !== preset.start ? preset.end : null;
+  cal.month = preset ? Number(preset.start.slice(0, 2)) - 1 : 0; cal.page = 0; cal.at = preset ? Number(preset.start.slice(3)) - 1 : 0;
+  renderCal();
+  if (preset?.playlist) $("plan-pl").value = preset.playlist;
+  const settings = () => {  // à défaut, les réglages de la playlist
+    const mine = preset?.interval ? preset : state.playlists.find((p) => p.id === $("plan-pl").value);
+    $("plan-order").value = mine.shuffle ? "1" : ""; $("plan-every").value = mine.interval;
+  };
+  settings(); $("plan-pl").onchange = settings;
+  $("period-more").open = index !== null;
+  $("period-title").textContent = index === null ? "Ajouter une playlist" : "Modifier la période";
+  $("period-ok").textContent = index === null ? "Ajouter" : "Enregistrer"; $("period-remove").hidden = index === null;
+  $("period-note").textContent = "";
+  const d = $("period"); d.showModal(); d.focus();
+}
+
+// Calendrier sans année ni jour de la semaine : les périodes reviennent tous les ans.
+// Un clic choisit le jour ; un second clic prolonge la période jusqu'à ce jour (elle peut passer par le Nouvel An).
+const MONTH_NAMES = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+const cal = { month: new Date().getMonth(), start: null, end: null, page: 0, at: 0 };  // page : mois feuilletés, pour savoir quel clic vient avant l'autre
+const dayOfYear = (md) => MONTH_DAYS.slice(0, Number(md.slice(0, 2)) - 1).reduce((a, b) => a + b, 0) + Number(md.slice(3));
+
+function renderCal() {
+  $("cal-month").textContent = MONTH_NAMES[cal.month];
+  const from = cal.start && dayOfYear(cal.start), len = cal.start ? (dayOfYear(cal.end || cal.start) - from + 366) % 366 : -1;
+  $("cal-days").replaceChildren(...Array.from({ length: MONTH_DAYS[cal.month] }, (_, i) => {
+    const md = `${String(cal.month + 1).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`;
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: i + 1 });
+    const edge = md === cal.start || md === cal.end;
+    b.className = edge ? "edge" : cal.start && (dayOfYear(md) - from + 366) % 366 <= len ? "in" : "";
+    b.setAttribute("aria-pressed", String(edge)); b.setAttribute("aria-label", dayLabel(md));
+    b.onclick = () => {
+      const at = cal.page * 32 + i;
+      if (!cal.start || cal.end) { cal.start = md; cal.end = null; cal.at = at; }
+      else if (at < cal.at) { cal.end = cal.start; cal.start = md; }  // second clic avant le premier : on remet dans l'ordre
+      else cal.end = md === cal.start ? null : md;
+      renderCal();
+    };
+    return b;
+  }));
+  if (cal.start) $("period-note").textContent = "";
+  const range = $("plan-range"); range.replaceChildren();
+  range.append(!cal.start ? "Clique sur un jour du calendrier." : cal.end ? `du ${dayLabel(cal.start)} au ${dayLabel(cal.end)}` : `le ${dayLabel(cal.start)}`);
+  if (cal.start && !cal.end) range.append(Object.assign(document.createElement("small"), { textContent: "Un seul jour. Clique sur un autre jour pour aller jusque-là." }));
+}
+
+let zoomTimer = 0;
+function zoomFrise(z, at) {  // zoom continu ; at : part de la largeur visible qui reste en place (la souris), sinon le milieu
+  const f = $("frise").querySelector(".scroll"), w = f?.firstChild; z = Math.min(12, Math.max(1, z));
+  if (!w || z === friseZoom) return;
+  let x = (f.scrollLeft + f.clientWidth * (at ?? .5)) / w.offsetWidth;
+  if (at === undefined && friseZoom === 1) { const b = planData.bars[selected]; x = (b ? b[0] + b[1] / 2 : planData.day || 183) / 366 % 1; }  // premier zoom : sur la sélection, sinon sur aujourd'hui
+  friseZoom = z; w.style.width = `${z * 100}%`; f.scrollLeft = x * w.offsetWidth - f.clientWidth * (at ?? .5);
+  const days = w.querySelector(".days"); days.classList.toggle("show", z >= 4); days.classList.toggle("all", z >= 8);
+  $("zoom-out").disabled = z <= 1; $("zoom-in").disabled = z >= 12; $("zoom-range").value = Math.log(z) / Math.log(12) * 100;
+  clearTimeout(zoomTimer); zoomTimer = setTimeout(() => renderPlan(undefined, planData), 150);  // le geste fini : noms des barres et numéros des jours
+}
+
+async function savePlan(rules, keep) {  // keep : garde la sélection (une période vient d'être ajoutée)
+  if (rules.length !== planRules.length && !keep) selected = null;
+  undo.push(planRules); if (undo.length > 50) undo.shift();
+  redo.length = 0;
   const r = await api.schedule_set(rules).catch((e) => ({ error: String(e?.message || e) }));
-  renderPlan(r?.error);
+  renderPlan(r?.error, r?.error ? undefined : r);
 }
 
 function setupServer() {  // boutons et comportements propres au mode serveur
   $("plan-open").hidden = $("logout").hidden = false;
-  $("plan-days").replaceChildren(...DAYS.map((d, i) => { const b = Object.assign(document.createElement("button"), { type: "button", textContent: d }); b.dataset.day = i; b.setAttribute("aria-pressed", "true"); b.onclick = () => b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); return b; }));
-  $("plan-open").onclick = async () => { await renderPlan(); const d = $("plan"); d.showModal(); d.focus(); };
-  $("plan-close").onclick = () => $("plan").close();
-  $("plan-form").onsubmit = (e) => {
+  $("cal-prev").onclick = () => { cal.month = (cal.month + 11) % 12; cal.page--; renderCal(); };
+  $("cal-next").onclick = () => { cal.month = (cal.month + 1) % 12; cal.page++; renderCal(); };
+  $("plan-open").onclick = () => { if (working) return; page = "plan"; explore = null; shots.clear(); shownPid = undefined; renderLists(); render(); renderPlan(); };
+  window.addEventListener("keydown", async (e) => {  // annuler la dernière modification de la programmation
+    const from = e.shiftKey ? redo : undo;  // Maj : rétablir
+    if (page !== "plan" || !(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || document.querySelector("dialog[open]") || !from.length) return;
+    e.preventDefault(); selected = null;
+    (e.shiftKey ? undo : redo).push(planRules);
+    const r = await api.schedule_set(from.pop()).catch((err) => ({ error: String(err?.message || err) }));
+    renderPlan(r?.error, r?.error ? undefined : r);
+  });
+  $("snap").onclick = () => { snapOn = !snapOn; $("snap").setAttribute("aria-pressed", String(snapOn)); };
+  $("zoom-in").onclick = () => zoomFrise(friseZoom * 1.6); $("zoom-out").onclick = () => zoomFrise(friseZoom / 1.6);
+  $("zoom-range").oninput = (e) => zoomFrise(12 ** (e.target.value / 100));
+  const at = (e) => { const box = $("frise").querySelector(".scroll").getBoundingClientRect(); return (e.clientX - box.left) / box.width; };
+  $("frise").addEventListener("wheel", (e) => {  // pincement au trackpad (Chrome, Firefox), ou Ctrl/Cmd + molette
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault(); zoomFrise(friseZoom * Math.exp(-Math.max(-30, Math.min(30, e.deltaY)) * .01), at(e));
+  }, { passive: false });
+  let pinch = 1;  // Safari et la fenêtre de l'app signalent le pincement à part
+  $("frise").addEventListener("gesturestart", (e) => { e.preventDefault(); pinch = friseZoom; });
+  $("frise").addEventListener("gesturechange", (e) => { e.preventDefault(); zoomFrise(pinch * e.scale, at(e)); });
+  $("plan-add").onclick = () => openPeriod();
+  $("period-cancel").onclick = () => $("period").close();
+  $("period-remove").onclick = () => { $("period").close(); savePlan(planRules.filter((_, j) => j !== editing)); };
+  $("plan-form").onsubmit = async (e) => {
     e.preventDefault();
-    const days = [...$("plan-days").children].filter((b) => b.getAttribute("aria-pressed") === "true").map((b) => Number(b.dataset.day));
-    if (!$("plan-pl").value || !days.length) { $("plan-note").textContent = "Choisis une playlist et au moins un jour."; return; }
-    savePlan([...planRules, { playlist: $("plan-pl").value, time: $("plan-time").value, days }]);
+    const fields = { playlist: $("plan-pl").value, start: cal.start || "01-01", end: cal.start ? cal.end || cal.start : "01-31",  // sans dates : un mois en janvier, à déplacer ensuite
+                     shuffle: !!$("plan-order").value, interval: Number($("plan-every").value) };
+    const rules = editing !== null ? planRules.map((old, j) => j === editing ? { ...old, ...fields } : old)
+      : [...planRules.map((old) => ({ ...old, track: old.track + 1 })), { ...fields, track: 0 }];  // une nouvelle piste, au-dessus
+    const r = await api.schedule_set(rules).catch((err) => ({ error: String(err?.message || err) }));
+    if (r?.error) { $("period-note").textContent = r.error; return; }  // la fenêtre reste ouverte : rien n'est perdu
+    undo.push(planRules); redo.length = 0;
+    if (editing === null) { selected = planRules.length; playDay = dayOfYear(fields.start); }
+    $("period").close(); renderPlan(undefined, r);
   };
   $("logout").onclick = async () => { await fetch("/logout", { method: "POST", headers: { "Content-Type": "application/json", "X-Requested-With": "FramePlaylists" }, body: "null" }); location.reload(); };
   // pas de sélecteur de fichiers natif à distance : celui du navigateur, puis le même chemin que le glisser-déposer
@@ -871,12 +1598,11 @@ function setupServer() {  // boutons et comportements propres au mode serveur
 
 async function renderSettings(note = "") {
   const list = await api.services().catch(() => []), box = $("settings-list");
-  $("settings-keys").hidden = !(Array.isArray(list) && list.length);
   $("settings-note").textContent = note; box.replaceChildren();
   for (const s of Array.isArray(list) ? list : []) {
     const el = document.createElement("section"); el.className = "service";
     el.innerHTML = `<strong></strong><small></small><div></div>`;
-    el.querySelector("strong").textContent = s.name; el.querySelector("small").textContent = s.note + " Elle reste sur cet appareil.";
+    el.querySelector("strong").textContent = s.name; el.querySelector("small").textContent = s.note;
     const row = el.querySelector("div"), btn = (label, fn) => { const b = Object.assign(document.createElement("button"), { type: "button", textContent: label }); b.onclick = fn; return b; };
     const save = async (value) => {
       const r = await api.set_key(s.id, value).catch((e) => ({ error: String(e?.message || e) }));
@@ -908,6 +1634,7 @@ async function scanTV() {
   if (!r || r.error) { sub.textContent = r?.error || "Recherche impossible."; return; }
   $("tvdlg-forget").hidden = !r.paired;
   const mine = r.frames.some((f) => f.paired);
+  if (mine || (!r.paired && r.frames.length)) tvStatus();  // la télé est revenue : le voyant et la recherche automatique repartent
   sub.textContent = !r.frames.length ? "Aucune The Frame trouvée. Allume-la (le mode Art suffit) et vérifie que tu es sur le même réseau qu'elle."
     : mine ? "Ta télé est connectée."
     : r.paired ? "Ta télé connectée ne répond pas. Allume-la, ou oublie-la pour en connecter une autre."
@@ -1200,12 +1927,12 @@ async function importPhotos(items, museum = "") {
 
 // glisser-déposer : sans preventDefault, la fenêtre ouvrirait l'image au lieu de l'importer
 let dragDepth = 0;
-window.addEventListener("dragenter", (e) => { e.preventDefault(); if (current && !explore && !working) { dragDepth++; document.body.classList.add("dragging"); } });
+window.addEventListener("dragenter", (e) => { e.preventDefault(); if (current && !explore && !working && !dragPid) { dragDepth++; document.body.classList.add("dragging"); } });
 window.addEventListener("dragleave", () => { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("dragging"); } });
 window.addEventListener("dragover", (e) => e.preventDefault());
 window.addEventListener("drop", (e) => {
   e.preventDefault(); dragDepth = 0; document.body.classList.remove("dragging");
-  if (working || explore) return;
+  if (working || explore || dragPid) return;  // une playlist lâchée hors de la timeline : rien
   if (!current || current.loading !== undefined) { toast("Crée d'abord une playlist, puis glisse tes photos dedans."); return; }
   const files = [...(e.dataTransfer?.files || [])];
   if (!files.length) { toast("Aucun fichier reçu. Depuis Photos, glisse les vignettes elles-mêmes, ou exporte-les d'abord."); return; }
@@ -1220,7 +1947,9 @@ function importFiles(files) {
 
 window.addEventListener("pywebviewready", async () => {
   api = window.pywebview.api;
-  $("new").onclick = async () => { const p = await call("create", "Nouvelle playlist"); await refresh(p.id); $("title").select(); };
+  const saved = (await api.about().catch(() => null))?.lang;
+  if ((saved || (navigator.language.startsWith("fr") ? "fr" : "en")) === "en") useEnglish();
+  $("new").onclick = async () => { const p = await call("create", tr("Nouvelle playlist")); await refresh(p.id); $("title").select(); };
   $("title").onchange = () => setOpt({ name: $("title").value }).then(() => refresh(current.id));
   $("title").onkeydown = (e) => { if (e.key === "Enter") e.target.blur(); };
   $("shuffle").onclick = () => setOpt({ shuffle: true });
@@ -1247,9 +1976,16 @@ window.addEventListener("pywebviewready", async () => {
   $("updates").onclick = () => api.check_updates();
   $("pair").onclick = () => connectTV();
   $("tv").onclick = () => openTV();
-  $("settings-open").onclick = async () => { await renderSettings(); const d = $("settings"); d.showModal(); d.focus(); };
-  $("settings-close").onclick = () => $("settings").close();
-  renderSettings(); showTV("", "Recherche de la télé…");
+  $("settings-open").onclick = () => { if (working) return; page = "prefs"; explore = null; renderLists(); render(); renderSettings(); };
+  for (const b of $("lang").children) {
+    b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+    b.onclick = async () => {  // on recharge : toute la page repart dans la nouvelle langue
+      if (b.dataset.lang === lang) return;
+      const r = await api.set_lang(b.dataset.lang).catch((e) => ({ error: String(e?.message || e) }));
+      if (r?.error) toast(r.error); else { location.hash = "prefs"; location.reload(); }
+    };
+  }
+  showTV("", "Recherche de la télé…");
   $("tvdlg-close").onclick = () => $("tvdlg").close();
   $("tvdlg-scan").onclick = () => scanTV();
   $("tvdlg-forget").onclick = () => forgetTV();
@@ -1269,10 +2005,11 @@ window.addEventListener("pywebviewready", async () => {
   await refresh();
   // premier lancement : on propose tout de suite de connecter la télé
   tvStatus().then((s) => { if (!s.paired) connectTV(); });
-  setInterval(() => { if (!working) tvStatus(); }, 30000);
+  setInterval(() => { if (!working && tvMisses < 3) tvStatus(); }, 30000);  // télé éteinte : chaque recherche dure 30 s
   // Sparkle démarre juste après la fenêtre : on relit un peu plus tard pour afficher le lien
   const about = async () => { const a = await api.about(); $("version").textContent = `Frame Playlists ${a.version}`; $("updates").hidden = !a.updater; };
   if (window.FRAME_SERVER) setupServer();
+  if (location.hash === "#prefs") { location.hash = ""; $("settings-open").click(); }  // retour d'un changement de langue
   about(); setTimeout(about, 3000);
 });
 </script>

@@ -26,8 +26,23 @@ réseau que la télé.
 
 ## Programmation
 
-Dans l'interface servie, « Programmation » (en bas à gauche) : une playlist, une heure, des jours. Le serveur
-l'envoie à ce moment-là, à l'heure de la machine. La télé doit être allumée (le mode Art suffit).
+Dans l'interface servie, « Programmation » (en bas à gauche) donne à chaque playlist sa période de l'année :
+« Hiver » du 1er décembre au 28 février, « Saint-Valentin » le 14 février… Les périodes reviennent tous les ans.
+L'écran ressemble à une table de montage : en haut, l'aperçu de ce que la télé montrera et tes playlists ; en bas, la timeline.
+
+- **Ajouter** : glisse une playlist sur la timeline (ou double-clique dessus) : elle se pose pour un mois, à déplacer et à étirer ensuite.
+  L'aimant colle ses bords aux mois et aux autres périodes.
+- **Lignes** : plusieurs périodes peuvent se suivre sur une même ligne, sans se chevaucher. La ligne du dessus passe devant :
+  place « Saint-Valentin » au-dessus de « Hiver » : le 14 février elle le remplace, et le 15 l'hiver revient.
+  La bande sous la règle montre ce qui passera vraiment à l'écran.
+- **Aperçu** : glisse la tête de lecture (le trait rouge) pour voir ce que la télé montrera ce jour-là.
+- **Annuler** : Cmd/Ctrl + Z, rétablir avec Maj.
+- **Réglages** : chaque période a son ordre (aléatoire ou non) et son rythme de changement ; la même playlist peut passer dans l'ordre en janvier et en aléatoire toutes les 15 minutes en février.
+- **Envoi** : le serveur envoie la playlist quand sa période commence. Télé éteinte : il réessaie toutes les
+  10 minutes. Le mode Art suffit.
+- **Envoi à la main** : si tu envoies toi-même une autre playlist, le serveur ne la défait pas ; il ne reprend
+  la main qu'au prochain changement de période.
+- **Hors période** : la télé garde ce qu'elle affiche.
 
 Un envoi programmé ne supprime jamais de la télé des photos que l'app ne gère pas : dans ce cas il s'arrête
 et te demande d'envoyer une fois la playlist à la main.

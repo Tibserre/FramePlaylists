@@ -180,25 +180,52 @@ class ServerTest(unittest.TestCase):
             with self.assertRaises(cli.Fail, msg=bad):
                 server.make_server(bad, 0)
 
-    def test_schedule_rules_and_tick(self):
-        pl = P.create("matin")
-        api, sent = self.srv.api, []
-        for bad in ([{"playlist": "inconnue", "time": "08:00", "days": [0]}], [{"playlist": pl["id"], "time": "25:00", "days": [0]}],
-                    [{"playlist": pl["id"], "time": "08:00", "days": []}], [{"playlist": pl["id"], "time": "08:00", "days": [7]}],
-                    "x", [{"playlist": pl["id"], "time": "08:00", "days": [0]}] * (server.MAX_RULES + 1)):
+    def test_schedule_periods_and_tick(self):
+        winter, valentine = P.create("hiver")["id"], P.create("saint-valentin")["id"]
+        api, sent, how = self.srv.api, [], []
+        ok = {"playlist": winter, "start": "12-01", "end": "02-28"}
+        for bad in ([{**ok, "playlist": "inconnue"}], [{**ok, "start": "02-30"}], [{**ok, "end": "13-01"}], [{**ok, "end": "1-1"}],
+                    [{"playlist": winter}], [{**ok, "interval": 7}], "x", [ok] * (server.MAX_RULES + 1)):
             self.assertIn("error", api.schedule_set(bad), bad)
-        self.assertEqual(api.schedule_set([{"playlist": pl["id"], "time": "08:00", "days": [0, 0, 2], "autre": 1}])["rules"],
-                         [{"playlist": pl["id"], "time": "08:00", "days": [0, 2]}])
-        real = P.push
+        # l'ordre et le rythme sont ceux de la période (à défaut, ceux de la playlist au moment de l'ajout)
+        day = lambda md: server.effective(api.schedule_get()["rules"], server.doy(md))
+        r = api.schedule_set([{**ok, "autre": 1}, {"playlist": valentine, "start": "02-14", "end": "02-14", "shuffle": False, "interval": 15}])
+        self.assertEqual(r["rules"], [{**ok, "track": 0, "shuffle": True, "interval": 60},
+                                      {"playlist": valentine, "start": "02-14", "end": "02-14", "track": 1, "shuffle": False, "interval": 15}])
+        self.assertEqual(day("02-14"), 0)  # la piste du dessus l'emporte : ici l'hiver cache la Saint-Valentin
+        # sur une même piste, deux périodes peuvent se suivre mais pas se chevaucher
+        self.assertIn("chevauchent", api.schedule_set([{**ok, "track": 0}, {**ok, "start": "02-01", "end": "03-01", "track": 0}])["error"])
+        self.assertIn("error", api.schedule_set([{**ok, "track": -1}]))
+        two = api.schedule_set([{**ok, "track": 5}, {**ok, "start": "03-01", "end": "03-31", "track": 5}])["rules"]
+        self.assertEqual([x["track"] for x in two], [0, 0])  # les pistes vides sont resserrées
+        r = api.schedule_set([{**r["rules"][1], "track": 0}, {**r["rules"][0], "track": 1}])  # la Saint-Valentin passe au-dessus
+        self.assertEqual(r["bars"][1], [336, 90, 1])  # du 1er décembre au 28 février, par-dessus le Nouvel An
+        self.assertEqual([day(d) for d in ("11-30", "12-01", "01-10", "02-13", "02-14", "02-15", "02-28", "02-29")],
+                         [None, 1, 1, 1, 0, 1, 1, None])  # le jour précis, placé au-dessus, passe devant la saison, puis elle revient
+        self.assertEqual([seg for seg in r["strip"] if seg[2] == 0], [[45, 45, 0]])
+        real, fail = P.push, []
+        at = lambda text: time.strptime(text, "%Y-%m-%d %H:%M")
         try:
-            P.push = lambda pid, allow, **kw: sent.append((pid, allow)) or {"needs_confirm": ["X"]}
-            api.tick(time.strptime("2026-12-07 08:00", "%Y-%m-%d %H:%M"))  # un lundi
-            api.tick(time.strptime("2026-12-08 08:00", "%Y-%m-%d %H:%M"))  # mardi : pas programmé
-            api.tick(time.strptime("2026-12-07 08:01", "%Y-%m-%d %H:%M"))
+            def push(pid, allow, **kw):
+                sent.append((pid, allow)); how.append((kw["shuffle"], kw["interval"]))
+                if fail:
+                    raise cli.Fail(cli.EXIT_UNREACHABLE, "Télé introuvable.")
+                return {}
+            P.push = push
+            api.tick(at("2027-02-13 08:00")); api.tick(at("2027-02-13 08:01"))  # une seule fois par période
+            fail.append(1)
+            api.tick(at("2027-02-14 00:00")); api.tick(at("2027-02-14 00:05"))  # télé éteinte : pas d'acharnement
+            self.assertIn("introuvable", api.schedule_get()["last"]["error"])
+            fail.clear()
+            api.tick(at("2027-02-14 00:11")); api.tick(at("2027-02-14 09:00"))  # nouvel essai dix minutes plus tard
+            api.tick(at("2027-02-15 00:00"))  # retour à l'hiver
+            api.tick(at("2027-03-01 00:00"))  # plus aucune période : on ne touche pas à la télé
         finally:
             P.push = real
-        self.assertEqual(sent, [(pl["id"], False)])  # jamais de suppression sans accord
-        self.assertIn("à la main", api.schedule_get()["last"]["error"])
+        self.assertEqual(sent, [(winter, False), (valentine, False), (valentine, False), (winter, False)])  # jamais de suppression sans accord
+        self.assertEqual(how, [(True, 60), (False, 15), (False, 15), (True, 60)])  # chaque période avec ses propres réglages
+        P.delete(valentine)  # playlist supprimée : sa période disparaît
+        self.assertEqual(len(api.schedule_get()["rules"]), 1)
 
 
 if __name__ == "__main__":

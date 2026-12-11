@@ -280,9 +280,10 @@ def pair(progress=lambda **kw: None, host: str | None = None) -> dict:
     return {"name": name, "host": host}
 
 
-def push(pid: str, allow_delete_foreign: bool, progress=lambda **kw: None) -> dict:
+def push(pid: str, allow_delete_foreign: bool, progress=lambda **kw: None, *, shuffle=None, interval=None) -> dict:
     """Rend « Mes photos » identique à la playlist, puis lance le diaporama de la TV.
 
+    shuffle, interval : réglages d'une période programmée ; sinon ceux de la playlist.
     Retourne {"needs_confirm": [...]} sans rien modifier si des photos non gérées par l'app
     devraient être supprimées et que l'utilisateur ne l'a pas encore accepté.
     """
@@ -324,14 +325,16 @@ def push(pid: str, allow_delete_foreign: bool, progress=lambda **kw: None) -> di
         cli.save_manifest(m)
 
     progress(step="slideshow")
-    s = start_slideshow(art, cids, pl["interval"], pl["shuffle"])
+    shuffle = pl["shuffle"] if shuffle is None else shuffle
+    interval = pl["interval"] if interval is None else interval
+    s = start_slideshow(art, cids, interval, shuffle)
 
     db["active"], db["pushed_at"] = pid, time.strftime("%Y-%m-%d %H:%M")
     save(db)
-    want = "shuffleslideshow" if pl["shuffle"] else "slideshow"
+    want = "shuffleslideshow" if shuffle else "slideshow"
     return {"uploads": uploads, "removed": len(stale), "count": len(cids), "seconds": round(time.time() - t0, 1),
             "slideshow": {"value": s.get("value"), "type": s.get("type")},
-            "mismatch": s.get("type") != want or s.get("value") != str(pl["interval"])}
+            "mismatch": s.get("type") != want or s.get("value") != str(interval)}
 
 
 def start_slideshow(art, cids: list[str], interval: int, shuffle: bool) -> dict:

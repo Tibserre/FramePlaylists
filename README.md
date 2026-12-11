@@ -48,6 +48,7 @@ Il faut un Mac Apple Silicon sous macOS 13 ou plus récent. L'app se met ensuite
 - **Télé introuvable, ou plusieurs Frame ?** Clique sur le voyant de la télé, en bas : l'app liste les Frame du réseau, relance la recherche, ou accepte une adresse IP saisie à la main. Si l'adresse de la télé change, l'app la retrouve seule.
 - **Encore plus de tableaux avec Europeana (facultatif)** : dans Paramètres, ajoute ta clé personnelle [Europeana](https://www.europeana.eu/account/api-keys) (gratuite) pour chercher aussi au Rijksmuseum, au Mauritshuis et dans d'autres musées européens. La clé reste sur ton appareil ; elle est personnelle, ne la partage pas.
 - **Sur un Raspberry Pi ou un Linux** : le [mode serveur](docs/SERVEUR.md) sert la même interface sur ton réseau local, protégée par mot de passe, et envoie une playlist sur la télé à heure fixe.
+- **En français ou en anglais** : la langue se choisit dans Paramètres (par défaut, celle de ton système). *The app is also available in English: Settings > Language.*
 - **Explorer ne pèse rien** : les tableaux s'affichent en aperçu et ne sont téléchargés en haute définition que si tu les ajoutes à une playlist.
 
 ## Pour aller plus loin

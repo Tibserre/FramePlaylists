@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import base64
+import json
+import os
 import tempfile
 import webbrowser
 from pathlib import Path
@@ -11,6 +13,17 @@ from frame_art import __version__, cli, museum, playlists as P, updater
 UI = Path(__file__).parent / "ui" / "index.html"
 MAX_DROP = 200 * 1024 * 1024  # garde-fou : un fichier déposé au-delà est refusé
 IMAGE_TYPES = ("Images (*.jpg;*.jpeg;*.png;*.heic;*.heif;*.webp;*.tif;*.tiff;*.bmp;*.gif)",)
+
+
+SETTINGS = cli.STATE_DIR / "settings.json"  # préférences de l'interface (langue)
+
+
+def load_settings() -> dict:
+    try:
+        data = json.loads(SETTINGS.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 
 def safe(fn):
@@ -35,7 +48,8 @@ class Api:
     @safe
     def state(self):
         db = P.load()
-        return {"playlists": [{"id": p["id"], "name": p["name"], "count": len(p["photos"])} for p in db["playlists"]],
+        return {"playlists": [{"id": p["id"], "name": p["name"], "count": len(p["photos"]),
+                               "shuffle": p.get("shuffle", True), "interval": p.get("interval", 60)} for p in db["playlists"]],
                 "active": db.get("active"), "pushed_at": db.get("pushed_at"), "intervals": P.INTERVALS}
 
     @safe
@@ -175,7 +189,14 @@ class Api:
 
     @safe
     def about(self):
-        return {"version": __version__, "updater": updater.available()}
+        return {"version": __version__, "updater": updater.available(), "lang": load_settings().get("lang", "")}
+
+    @safe
+    def set_lang(self, lang):
+        if lang not in ("fr", "en"):
+            raise cli.Fail(cli.EXIT_CONFIG, "Langue inconnue.")
+        cli.save_private_json(SETTINGS, {**load_settings(), "lang": lang})
+        return {}
 
     @safe
     def check_updates(self):
@@ -188,6 +209,9 @@ def main():
     api = Api()
     api.window = webview.create_window("Frame Playlists", url=str(UI), js_api=api, width=1120, height=760,
                                        min_size=(820, 560), background_color="#f3f1f6")
+    # Fenêtre fermée : on quitte tout de suite. Sinon Python attend la fin des appels en cours, et la recherche
+    # de la télé (relancée toutes les 30 s) peut durer 30 s quand elle est éteinte. Les écritures sont atomiques.
+    api.window.events.closed += lambda: os._exit(0)
     webview.start(updater.start)
 
 

@@ -16,6 +16,7 @@ qui écoute peut lire le mot de passe : fournis un certificat, ou garde le serve
 from __future__ import annotations
 
 import base64
+import datetime
 import hashlib
 import hmac
 import http.cookies
@@ -46,9 +47,10 @@ ALLOWED = frozenset({
     "state", "playlist", "create", "update", "delete", "import_data", "append_photos", "remove_photo",
     "museum_facets", "museum_search", "museum_preview", "import_work",
     "tv_status", "tv_frames", "tv_use", "tv_forget", "get_progress", "push", "pair",
-    "about", "services", "set_key", "schedule_get", "schedule_set",
+    "about", "set_lang", "services", "set_key", "schedule_get", "schedule_set",
 })  # absents exprès : sélecteur de fichiers, mises à jour et ouverture de navigateur n'ont pas de sens à distance
-TIME = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
+MD = re.compile(r"^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
+RETRY = 600  # secondes avant de retenter un envoi programmé qui a échoué
 LOGIN = """<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Frame Playlists</title>
 <style>body{font:15px -apple-system,system-ui,sans-serif;background:#f3f1f6;color:#16151a;display:grid;place-items:center;min-height:100vh;margin:0}
@@ -125,18 +127,59 @@ def lan_ip() -> str:
         probe.close()
 
 
+def doy(md: str) -> int:
+    """Rang du jour « MM-JJ » dans une année bissextile (1 à 366) : le 29 février a sa place."""
+    return datetime.date(2024, int(md[:2]), int(md[3:])).timetuple().tm_yday
+
+
+def span(rule: dict) -> int:
+    """Durée de la période en jours ; elle peut enjamber le Nouvel An (du 1er décembre au 28 février)."""
+    return (doy(rule["end"]) - doy(rule["start"])) % 366 + 1
+
+
+def covers(rule: dict, day: int) -> bool:
+    return (day - doy(rule["start"])) % 366 < span(rule)
+
+
+def effective(rules: list[dict], day: int) -> int | None:
+    """La période qui s'applique ce jour-là : comme sur une table de montage, la piste du dessus (la plus petite) l'emporte."""
+    return min((i for i, r in enumerate(rules) if covers(r, day)), key=lambda i: rules[i]["track"], default=None)
+
+
 def check_rules(rules) -> list[dict]:
-    """Programmation : « telle playlist, à telle heure, tels jours » (0 = lundi)."""
-    known = {p["id"] for p in P.load()["playlists"]}
+    """Programmation : « telle playlist, de telle date à telle date », chaque année."""
+    known = {p["id"]: p for p in P.load()["playlists"]}
     if not isinstance(rules, list) or len(rules) > MAX_RULES:
-        raise cli.Fail(cli.EXIT_CONFIG, f"Programmation invalide ({MAX_RULES} règles au plus).")
+        raise cli.Fail(cli.EXIT_CONFIG, f"Programmation invalide ({MAX_RULES} périodes au plus).")
     out = []
-    for r in rules:
-        days = sorted(set(r.get("days") or [])) if isinstance(r, dict) and isinstance(r.get("days"), list) else []
-        if not days or any(d not in range(7) for d in days) or not TIME.match(str(r.get("time", ""))) or r.get("playlist") not in known:
-            raise cli.Fail(cli.EXIT_CONFIG, "Règle invalide : il faut une playlist existante, une heure (HH:MM) et au moins un jour.")
-        out.append({"playlist": r["playlist"], "time": r["time"], "days": days})
-    return out
+    for n, r in enumerate(rules):
+        try:
+            ok = isinstance(r, dict) and r.get("playlist") in known and all(MD.match(str(r.get(k, ""))) and doy(r[k]) for k in ("start", "end"))
+        except ValueError:  # 30 février
+            ok = False
+        if not ok:
+            raise cli.Fail(cli.EXIT_CONFIG, "Période invalide : il faut une playlist existante, une date de début et une date de fin.")
+        # l'ordre et le rythme appartiennent à la période : la même playlist peut passer autrement d'un mois à l'autre
+        interval = r.get("interval", known[r["playlist"]].get("interval", 60))
+        if interval not in P.INTERVALS:
+            raise cli.Fail(cli.EXIT_CONFIG, "Période invalide : ce rythme de changement n'existe pas.")
+        track = r.get("track", n)  # la piste : 0 en haut ; plusieurs périodes peuvent s'y suivre, sans se chevaucher
+        if type(track) is not int or not 0 <= track < MAX_RULES:
+            raise cli.Fail(cli.EXIT_CONFIG, "Période invalide : cette ligne n'existe pas.")
+        new = {"playlist": r["playlist"], "start": r["start"], "end": r["end"], "track": track,
+               "shuffle": bool(r.get("shuffle", known[r["playlist"]].get("shuffle", True))), "interval": interval}
+        if any(o["track"] == track and (covers(o, doy(new["start"])) or covers(new, doy(o["start"]))) for o in out):
+            raise cli.Fail(cli.EXIT_CONFIG, "Deux périodes se chevauchent sur la même ligne.")
+        out.append(new)
+    rank = {t: i for i, t in enumerate(sorted({r["track"] for r in out}))}  # pas de ligne vide entre deux
+    return [{**r, "track": rank[r["track"]]} for r in out]
+
+
+def saved_rules(cfg: dict) -> list[dict]:
+    """Les périodes enregistrées dont la playlist existe encore (les règles d'un ancien format sont ignorées)."""
+    known = {p["id"]: p for p in P.load()["playlists"]}
+    return [{"shuffle": known[r["playlist"]].get("shuffle", True), "interval": known[r["playlist"]].get("interval", 60), "track": n, **r}
+            for n, r in enumerate(cfg.get("schedule", [])) if isinstance(r, dict) and "start" in r and r.get("playlist") in known]
 
 
 class ServerApi(app.Api):
@@ -145,6 +188,7 @@ class ServerApi(app.Api):
     def __init__(self):
         super().__init__()
         self.busy = threading.Lock()
+        self.retry_at = 0
 
     def _exclusive(self, fn, *a):
         if not self.busy.acquire(blocking=False):
@@ -166,32 +210,55 @@ class ServerApi(app.Api):
 
     @app.safe
     def schedule_get(self):
+        """Pour la frise : les périodes, leur place dans l'année, et ce qui passe à l'écran jour par jour."""
         cfg = load_config()
-        return {"rules": cfg.get("schedule", []), "last": cfg.get("last")}
+        rules = saved_rules(cfg)
+        strip = []  # [premier jour, dernier jour, période ou None], sans trou
+        for day in range(1, 367):
+            i = effective(rules, day)
+            if strip and strip[-1][2] == i:
+                strip[-1][1] = day
+            else:
+                strip.append([day, day, i])
+        today = doy(time.strftime("%m-%d"))
+        return {"rules": rules, "bars": [[doy(r["start"]), span(r), r["track"]] for r in rules], "strip": strip,
+                "day": today, "today": effective(rules, today), "last": cfg.get("last")}
 
     @app.safe
     def schedule_set(self, rules):
         cfg = load_config()
         cfg["schedule"] = check_rules(rules)
         cli.save_private_json(CONFIG, cfg)
-        return {"rules": cfg["schedule"]}
+        self.retry_at = 0  # la programmation a changé : on réessaie tout de suite
+        return self.schedule_get()
 
     def tick(self, now: time.struct_time) -> None:
-        """Envoie les playlists programmées pour cette minute. Une playlist supprimée depuis est ignorée."""
-        for rule in load_config().get("schedule", []):
-            if rule["time"] == time.strftime("%H:%M", now) and now.tm_wday in rule["days"]:
-                with self.busy:
-                    try:
-                        # jamais de suppression sans accord : si la TV contient des photos que l'app ne gère pas, on s'arrête
-                        r = P.push(rule["playlist"], False)
-                        msg = "Des photos que l'app ne gère pas sont sur la télé : envoie une fois la playlist à la main." \
-                            if r.get("needs_confirm") else ""
-                    except Exception as e:
-                        msg = str(e) or type(e).__name__
-                cfg = load_config()
-                cfg["last"] = {"at": time.strftime("%Y-%m-%d %H:%M", now), "playlist": rule["playlist"], "error": msg}
-                cli.save_private_json(CONFIG, cfg)
-                cli.log(f"Programmation {rule['time']} : {msg or 'playlist envoyée'}")
+        """Quand la période du jour change, envoie sa playlist. Télé éteinte : nouvel essai toutes les 10 minutes.
+        Un envoi fait à la main entre-temps n'est pas défait : on n'envoie qu'aux changements de période."""
+        cfg = load_config()
+        rules = saved_rules(cfg)
+        i = effective(rules, doy(time.strftime("%m-%d", now)))
+        key = None if i is None else "|".join(str(rules[i][k]) for k in ("playlist", "start", "end", "shuffle", "interval"))
+        if key == cfg.get("applied") or (key and time.mktime(now) < self.retry_at):
+            return
+        msg = ""
+        if key:
+            with self.busy:
+                try:
+                    # jamais de suppression sans accord : si la TV contient des photos que l'app ne gère pas, on s'arrête
+                    r = P.push(rules[i]["playlist"], False, shuffle=rules[i]["shuffle"], interval=rules[i]["interval"])
+                    if r.get("needs_confirm"):
+                        msg = "Des photos que l'app ne gère pas sont sur la télé : envoie une fois la playlist à la main."
+                except Exception as e:
+                    msg = str(e) or type(e).__name__
+            cfg = load_config()
+            cfg["last"] = {"at": time.strftime("%Y-%m-%d %H:%M", now), "playlist": rules[i]["playlist"], "error": msg}
+            cli.log(f"Programmation : {msg or 'playlist envoyée'}")
+        if msg:
+            self.retry_at = time.mktime(now) + RETRY
+        else:
+            cfg["applied"] = key
+        cli.save_private_json(CONFIG, cfg)
 
     def schedule_loop(self) -> None:
         done = None
