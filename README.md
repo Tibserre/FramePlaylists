@@ -4,7 +4,7 @@
 
 Frame Playlists en fait une galerie vivante : tes photos, ou des tableaux de grands musées, rangés en playlists et envoyés sur la télé en un clic. Elle les fait ensuite défiler toute seule, Mac éteint. Gratuit, open source, sans compte, sans abonnement Art Store.
 
-![Une playlist dans Frame Playlists](docs/app.png)
+![L'accueil de Frame Playlists](docs/accueil.png)
 
 ## Pourquoi tu vas l'aimer
 
@@ -15,13 +15,15 @@ Frame Playlists en fait une galerie vivante : tes photos, ou des tableaux de gra
 - **La télé se débrouille seule.** Une fois la playlist envoyée, ferme l'app, éteins le Mac : le diaporama continue.
 - **Chez toi, et seulement chez toi.** L'app parle directement à la télé sur ton Wi-Fi. Pas de compte, pas de cloud, pas de pistage.
 
-| Explorer les musées | Voir un tableau en grand et l'ajouter |
-| --- | --- |
-| ![La galerie Explorer](docs/explorer.png) | ![Un tableau en grand](docs/tableau.png) |
+| Une playlist | Explorer les musées | Un tableau en grand |
+| --- | --- | --- |
+| ![Une playlist](docs/app.png) | ![La galerie Explorer](docs/explorer.png) | ![Un tableau en grand](docs/tableau.png) |
 
 ### Et si la télé changeait de décor toute seule, au fil de l'année ?
 
 Avec le [mode serveur](docs/SERVEUR.md) (sur un Raspberry Pi, un Linux ou un Mac qui reste allumé), tu programmes ton année comme on monte un film : glisse tes playlists sur une timeline, « Hiver » de décembre à février, « Saint-Valentin » le 14 février, « Bord de mer » tout l'été. Le moment venu, la télé change toute seule.
+
+![La programmation de l'année sur une timeline](docs/programmation.png)
 
 ## Installer
 
