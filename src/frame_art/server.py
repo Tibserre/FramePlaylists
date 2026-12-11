@@ -450,7 +450,11 @@ def make_server(bind: str, port: int, allow_hosts=(), cert=None, key=None) -> Se
     names = {bind, socket.gethostname().lower(), socket.gethostname().lower().split(".")[0] + ".local", *[h.lower() for h in allow_hosts]}
     if ip.is_loopback:
         names.add("localhost")
-    server = Server((bind, port), set(), secure=bool(cert))
+    try:
+        server = Server((bind, port), set(), secure=bool(cert))
+    except OSError as e:
+        raise cli.Fail(cli.EXIT_CONFIG, f"Impossible d'écouter sur {bind}:{port} ({e.strerror or e}). Si le port est déjà "
+                       "utilisé par un autre programme, choisis-en un autre avec --port.")
     port = server.server_address[1]
     server.hosts = {f"{n}:{port}" for n in names} | ({*names} if port == (443 if cert else 80) else set())
     if cert:
@@ -461,11 +465,12 @@ def make_server(bind: str, port: int, allow_hosts=(), cert=None, key=None) -> Se
 
 
 def serve(args) -> int:
+    bind = args.bind or lan_ip()
+    server = make_server(bind, args.port, args.allow_host or (), args.cert, args.key)
+    # après l'ouverture du port : un lancement qui échoue ne change pas le mot de passe
     if args.reset_password or not load_config().get("password"):
         cli.log(f"\nMot de passe (affiché cette seule fois, note-le) : {set_password()}\n"
                 "Pour en générer un nouveau : frame-art serve --reset-password\n")
-    bind = args.bind or lan_ip()
-    server = make_server(bind, args.port, args.allow_host or (), args.cert, args.key)
     threading.Thread(target=server.api.schedule_loop, daemon=True).start()
     scheme = "https" if args.cert else "http"
     cli.log(f"Frame Playlists sur {scheme}://{bind}:{server.server_address[1]} (réseau local uniquement). Ctrl+C pour arrêter.")

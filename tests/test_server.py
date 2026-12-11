@@ -60,6 +60,14 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/state", [])[0].status, 401)
         self.assertEqual(self.call("POST", "/api/state", [], cookie=f"{server.COOKIE}=inventé")[0].status, 401)
 
+    def test_busy_port_is_explained_and_keeps_the_password(self):
+        import argparse
+        before = server.load_config()["password"]
+        args = argparse.Namespace(bind="127.0.0.1", port=self.srv.server_address[1], allow_host=None, cert=None, key=None, reset_password=True)
+        with self.assertRaisesRegex(cli.Fail, "--port"):
+            server.serve(args)
+        self.assertEqual(server.load_config()["password"], before)
+
     def test_login_then_api(self):
         cookie = self.login()
         r, page = self.call("GET", "/", cookie=cookie)
