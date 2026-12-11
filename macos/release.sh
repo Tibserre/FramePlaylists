@@ -25,6 +25,8 @@ gh release view "v$V" --repo $REPO >/dev/null 2>&1 && { echo "La version v$V exi
 rm -rf "releases/$V" && mkdir -p "releases/$V"
 ZIP="releases/$V/FramePlaylists-$V.zip"
 ditto -c -k --sequesterRsrc --keepParent "dist/Frame Playlists.app" "$ZIP"
+# notes de version (macos/notes/X.Y.Z.html) : generate_appcast les met dans le flux, Sparkle les affiche
+[[ -f "notes/$V.html" ]] && cp "notes/$V.html" "releases/$V/FramePlaylists-$V.html"
 vendor/Sparkle/bin/generate_appcast --ed-key-file "$KEY" \
   --download-url-prefix "https://github.com/$REPO/releases/download/v$V/" \
   --link "https://github.com/$REPO" -o ../appcast.xml "releases/$V"

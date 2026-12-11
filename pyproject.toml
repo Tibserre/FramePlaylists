@@ -1,6 +1,6 @@
 [project]
 name = "frame-art"
-version = "1.6.0"
+version = "1.6.1"
 description = "Gestion des images du mode Art de Samsung The Frame par périodes"
 readme = "README.md"
 requires-python = ">=3.12"

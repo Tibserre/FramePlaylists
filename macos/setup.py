@@ -23,6 +23,9 @@ setup(
             "SUFeedURL": "https://raw.githubusercontent.com/Tibserre/FramePlaylists/main/appcast.xml",
             "SUPublicEDKey": "9MmuufaAZHL0LJgtjmzySrSJAU3/84AFZwDxBQH2ljY=",
             "SUEnableAutomaticChecks": True,
+            # sans langues déclarées, macOS croit l'app anglaise et Sparkle affiche sa fenêtre en anglais
+            "CFBundleDevelopmentRegion": "fr",
+            "CFBundleLocalizations": ["fr", "en"],
             "LSMinimumSystemVersion": "13.0",
             "NSHighResolutionCapable": True,
             "NSLocalNetworkUsageDescription": "Frame Playlists envoie tes photos à ta Samsung The Frame sur le Wi-Fi.",
