@@ -81,6 +81,7 @@ class MuseumTest(unittest.TestCase):
             self.assertEqual(museum.api_key("demo"), "abcdefgh1234")
             self.assertEqual(museum.KEYS.stat().st_mode & 0o777, 0o600)
             self.assertNotIn("abcdefgh1234", str(museum.services()))
+            self.assertEqual({x["state"] for x in museum.services()}, {"included", "add", "set", "soon"})
             demo = lambda: next(x for x in museum.services() if x["id"] == "demo")
             self.assertTrue(demo()["set"])
             museum.set_key("demo", "")
@@ -107,7 +108,7 @@ class MuseumTest(unittest.TestCase):
             def get(url, params, headers, **kw):
                 assert url.startswith("https://api.europeana.eu/") and kw["allow_redirects"] is False  # la clé ne suit aucune redirection
                 calls.append((params, headers))
-                return type("R", (), {"raise_for_status": lambda self: None,
+                return type("R", (), {"raise_for_status": lambda self: None, "status_code": 200,
                                       "json": lambda self: {"success": True, "totalResults": 2, "items": [item, unsafe]}})()
         museum.requests = Fake
         try:
@@ -116,7 +117,7 @@ class MuseumTest(unittest.TestCase):
             museum.set_key("europeana", "clé-secrète-123".encode("ascii", "ignore").decode())
             self.assertIn(museum.EUR, museum.facets()["sources"])
             works, more = museum.eur_search("vermeer", [], ["XVIIe siècle"], ["Hiver"], 1)
-            params, headers = calls[0]
+            params, headers = calls[-1]  # calls[0] est la vérification de la clé à l'enregistrement
             self.assertEqual(headers["X-Api-Key"], museum.api_key("europeana"))
             self.assertIn('"vermeer"', params["query"])
             self.assertIn("winterlandschap", params["query"])
@@ -128,6 +129,35 @@ class MuseumTest(unittest.TestCase):
             secret = museum.api_key("europeana")
             for f in (museum.CACHE / "api").glob("*.json"):
                 self.assertNotIn(secret, f.read_text(encoding="utf-8") + f.name)
+        finally:
+            museum.requests = real
+            museum.set_key("europeana", "")
+
+    def test_every_museum_card_has_a_credited_photo(self):
+        shots = {p["name"]: p for p in museum.photos()}
+        self.assertEqual(set(shots), {s["name"] for s in museum.services()})
+        for p in shots.values():
+            self.assertTrue(p["author"] and p["licence"].startswith("CC ") and p["url"].startswith("https://commons.wikimedia.org/wiki/File:"), p["name"])
+            self.assertTrue(p["src"].startswith("data:image/jpeg;base64,/9j/"))  # un vrai JPEG, livré avec l'app
+
+    def test_a_refused_key_is_not_saved(self):
+        real, status = museum.requests, [401]
+        class Fake:
+            RequestException = real.RequestException
+            @staticmethod
+            def get(url, params, headers, **kw):
+                assert kw["allow_redirects"] is False
+                return type("R", (), {"status_code": status[0]})()
+        museum.requests = Fake
+        try:
+            for code in (401, 500):  # refusée, ou service en panne : dans le doute rien n'est enregistré
+                status[0] = code
+                with self.assertRaises(cli.Fail):
+                    museum.set_key("europeana", "abcdefgh1234")
+                self.assertEqual(museum.api_key("europeana"), "")
+            status[0] = 200
+            museum.set_key("europeana", "abcdefgh1234")
+            self.assertEqual(museum.api_key("europeana"), "abcdefgh1234")
         finally:
             museum.requests = real
             museum.set_key("europeana", "")

@@ -315,8 +315,25 @@ KEYS = cli.STATE_DIR / "api_keys.json"  # à côté du jeton de la TV, lisible p
 # Services qui demandent une clé personnelle : identifiant -> {"name", "url" (où obtenir la clé), "note"}.
 SERVICES: dict[str, dict] = {
     "europeana": {"name": "Europeana", "url": "https://www.europeana.eu/account/api-keys",
-                  "note": "Collections de musées européens. Clé personnelle gratuite, réservée à ton usage : ne la partage pas."},
+                  "note": "Collections de musées européens. Clé personnelle gratuite, réservée à ton usage : ne la partage pas.",
+                  "how": "Connecte-toi ou crée un compte gratuit sur le site : ta clé personnelle s'affiche sur la page des clés d'API. Copie-la."},
 }
+
+
+def eur_check(key: str) -> None:
+    """Une recherche vide, hors cache : dit tout de suite si Europeana accepte la clé."""
+    try:
+        r = requests.get(EUR_API, params={"query": EUR_PAINTING, "rows": 0}, headers={**HEADERS, "X-Api-Key": key},
+                         timeout=30, allow_redirects=False)  # pas de redirection : la clé ne part que chez Europeana
+    except requests.RequestException:
+        raise cli.Fail(cli.EXIT_API, "Impossible de vérifier la clé pour l'instant (réseau ou service indisponible). Réessaie.") from None
+    if r.status_code in (401, 403):
+        raise cli.Fail(cli.EXIT_CONFIG, "Cette clé est refusée. Vérifie que tu l'as copiée en entier.")
+    if r.status_code != 200:
+        raise cli.Fail(cli.EXIT_API, "Impossible de vérifier la clé pour l'instant (réseau ou service indisponible). Réessaie.")
+
+
+CHECKS = {"europeana": eur_check}  # service -> essai réel de la clé avant de l'enregistrer
 
 
 def load_keys() -> dict:
@@ -330,10 +347,37 @@ def api_key(service: str) -> str:
     return load_keys().get(service, "")
 
 
+SOON = ("The Metropolitan Museum of Art", "Smithsonian", "Harvard Art Museums")  # annoncés dans l'app, pas encore branchés
+
+PHOTO_DIR = Path(__file__).parent / "ui" / "museums"
+C = "https://commons.wikimedia.org/wiki/File:"
+# Photo de chaque carte : musée -> (fichier, lieu montré, auteur, licence, page d'origine). Licences à crédit obligatoire : page Crédits de l'app.
+PHOTOS: dict[str, tuple[str, str, str, str, str]] = {
+    AIC: ("aic", "Art Institute of Chicago", "Gorup de Besanez", "CC BY-SA 4.0", C + "Ame05068_01.jpg"),
+    CMA: ("cma", "Cleveland Museum of Art", "Erik Drost", "CC BY 2.0", C + "Cleveland_Museum_of_Art_(51239916541).jpg"),
+    NGA: ("nga", "National Gallery of Art, Washington", "APK", "CC BY 4.0", C + "Gallery_28,_National_Gallery_of_Art.jpg"),
+    EUR: ("europeana", "Rijksmuseum, Amsterdam", "Gerd Eichmann", "CC BY-SA 4.0", C + "Amsterdam-762-Rijksmuseum-2015-gje.jpg"),
+    SOON[0]: ("met", "The Metropolitan Museum of Art, New York", "Epicgenius", "CC BY-SA 4.0", C + "5_Av_Apr_2023_28.jpg"),
+    SOON[1]: ("smithsonian", "Smithsonian Institution Building, Washington", "Geiserich77", "CC BY-SA 3.0", C + "12072012_Smithsonian_Building_03.jpg"),
+    SOON[2]: ("harvard", "Harvard Art Museums, Cambridge", "ajay_suresh", "CC BY 4.0", C + "Harvard_Art_Museums_(54941166385).jpg"),
+}
+
+
+def photos() -> list[dict]:
+    """Les photos des cartes, prêtes à afficher, avec de quoi créditer leur auteur."""
+    out = []
+    for name, (file, place, author, licence, url) in PHOTOS.items():
+        data = base64.b64encode((PHOTO_DIR / f"{file}.jpg").read_bytes()).decode()
+        out.append({"name": name, "place": place, "author": author, "licence": licence, "url": url, "src": "data:image/jpeg;base64," + data})
+    return out
+
+
 def services() -> list[dict]:
-    """Pour la page Paramètres : dit si une clé est enregistrée, sans jamais la renvoyer à l'interface."""
+    """Tous les musées pour la page Paramètres : inclus, à clé (sans jamais renvoyer la clé à l'interface), à venir."""
     keys = load_keys()
-    return [{"id": i, **s, "set": bool(keys.get(i))} for i, s in SERVICES.items()]
+    return ([{"id": "", "name": n, "state": "included"} for n in (AIC, CMA, NGA)]
+            + [{"id": i, **s, "set": bool(keys.get(i)), "state": "set" if keys.get(i) else "add"} for i, s in SERVICES.items()]
+            + [{"id": "", "name": n, "state": "soon"} for n in SOON])
 
 
 def set_key(service: str, value: str) -> None:
@@ -343,6 +387,8 @@ def set_key(service: str, value: str) -> None:
     value = str(value or "").strip()
     if value and not re.fullmatch(r"[\x21-\x7e]{8,200}", value):
         raise cli.Fail(cli.EXIT_CONFIG, "Cette clé n'a pas la forme attendue (8 à 200 caractères, sans espace).")
+    if value and service in CHECKS:
+        CHECKS[service](value)
     keys = load_keys()
     keys.pop(service, None)
     if value:

@@ -15,7 +15,10 @@ MAX_DROP = 200 * 1024 * 1024  # garde-fou : un fichier déposé au-delà est ref
 IMAGE_TYPES = ("Images (*.jpg;*.jpeg;*.png;*.heic;*.heif;*.webp;*.tif;*.tiff;*.bmp;*.gif)",)
 
 
-SETTINGS = cli.STATE_DIR / "settings.json"  # préférences de l'interface (langue)
+SETTINGS = cli.STATE_DIR / "settings.json"  # préférences de l'interface (langue, présentation déjà vue)
+
+
+SEEN = ("welcomed", "museum_hint")  # déjà vus, à ne plus montrer : présentation, bandeau d'Explorer
 
 
 def load_settings() -> dict:
@@ -188,13 +191,31 @@ class Api:
         return {}
 
     @safe
+    def museum_photos(self):
+        return museum.photos()
+
+    @safe
+    def open_photo_page(self, name):
+        webbrowser.open(museum.PHOTOS[name][4])  # l'adresse vient de l'app, jamais de l'interface
+        return {}
+
+    @safe
     def open_key_page(self, service):
         webbrowser.open(museum.SERVICES[service]["url"])  # l'adresse vient de l'app, jamais de l'interface
         return {}
 
     @safe
     def about(self):
-        return {"version": __version__, "updater": updater.available(), "lang": load_settings().get("lang", "")}
+        prefs = load_settings()
+        return {"version": __version__, "updater": updater.available(), "lang": prefs.get("lang", ""),
+                **{k: bool(prefs.get(k)) for k in SEEN}}
+
+    @safe
+    def seen(self, what):
+        if what not in SEEN:
+            raise cli.Fail(cli.EXIT_CONFIG, "Réglage inconnu.")
+        cli.save_private_json(SETTINGS, {**load_settings(), what: True})
+        return {}
 
     @safe
     def set_lang(self, lang):

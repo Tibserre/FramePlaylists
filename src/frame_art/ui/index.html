@@ -77,7 +77,7 @@
   #home > *, #lists-page > * { max-width: 1100px; }
   /* cartes de playlists : accueil et page Playlists */
   .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 22px 18px; }
-  .cards button { display: block; padding: 0; border: none; border-radius: 14px; background: none; text-align: left; min-width: 0; transition: transform .16s ease; }
+  .cards button { display: block; padding: 8px; margin: -8px; border: none; border-radius: 18px; background: none; text-align: left; min-width: 0; transition: transform .16s ease; }
   .cards button:hover { transform: translateY(-2px); }
   .cards .cover { position: relative; display: grid; place-items: center; aspect-ratio: 16/10; border-radius: 12px; background: var(--soft); overflow: hidden; color: var(--faint); }
   .cards .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
@@ -342,12 +342,58 @@
   #period-note { margin: 4px 0 0; min-height: 18px; font-size: 12px; color: #c0392b; }
   #plan-note { flex: none; margin: 0 2px; font-size: 12px; color: var(--faint); }
   #plan-note:empty { display: none; }
-  .service { border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; }
-  .service strong { display: block; }
-  .service small { display: block; color: var(--muted); margin: 2px 0 8px; }
-  .service div { display: flex; gap: 8px; align-items: center; }
-  .service input { flex: 1; min-width: 0; border: 1px solid var(--line); background: var(--soft); border-radius: 10px; padding: 8px 12px; -webkit-user-select: text; user-select: text; }
-  .service .set { flex: 1; color: var(--ok); font-size: 13px; font-weight: 600; }
+  #settings-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 24px 18px; max-width: 900px; }
+  .museum { position: relative; isolation: isolate; min-width: 0; transition: transform .16s ease; }
+  .museum .shot { position: relative; }
+  /* le même halo que sous les boutons principaux */
+  .museum .shot::before { content: ""; position: absolute; inset: 12px 14px -7px; z-index: -1; border-radius: 16px; background: var(--aurora);
+                          filter: blur(16px); opacity: 0; transition: opacity .25s; will-change: opacity; pointer-events: none; }
+  .museum:not(.soon):hover, .museum:not(.soon):focus-within { transform: translateY(-2px); }
+  .museum:not(.soon):hover .shot::before, .museum:not(.soon):focus-within .shot::before { opacity: .8; }
+  .museum .cover { position: relative; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; background: var(--soft); box-shadow: 0 0 0 1px var(--line); }
+  .museum .cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .museum .pill { position: absolute; left: 8px; top: 8px; font-size: 11px; font-weight: 600; color: #fff; padding: 2px 8px; border-radius: 999px;
+                  background: rgba(0, 0, 0, .45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .museum b { display: block; margin: 10px 2px 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .museum .state { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 2px 2px 0; min-height: 30px; font-size: 12px; color: var(--muted); }
+  .museum .state .set { color: var(--ok); font-weight: 600; }
+  .museum .state button { padding: 5px 12px; font-size: 12px; }
+  .museum.soon .cover img { filter: grayscale(1); opacity: .45; }
+  .museum.soon b { color: var(--muted); }
+  #credits ul { list-style: none; margin: 14px 0 0; padding: 0; }
+  #credits li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  #credits li span { flex: 1; min-width: 0; }
+  #credits li small { display: block; color: var(--muted); }
+  #credits li button { padding: 5px 12px; font-size: 12px; flex: none; }
+  .rows { max-width: 860px; border: 1px solid var(--line); border-radius: 14px; }
+  .rows .aboutrow { padding: 10px 14px; min-height: 36px; }
+  .rows .aboutrow + .aboutrow { border-top: 1px solid var(--line); }
+  .rows strong { width: 84px; flex: none; font-weight: 600; font-size: 13px; }
+  #museum-hint { flex-basis: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 6px 6px 14px; border-radius: 12px; background: var(--soft); font-size: 13px; }
+  #museum-hint[hidden] { display: none; }
+  #museum-hint span { flex: 1; }
+  #museum-hint-close { border-color: transparent; background: none; padding: 6px; color: var(--muted); }
+  #museum-hint-close svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; display: block; }
+  #museum ol { list-style: none; margin: 16px 0 0; padding: 0; counter-reset: step; }
+  #museum li { counter-increment: step; position: relative; padding: 2px 0 16px 38px; }
+  #museum li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: var(--soft);
+                       display: grid; place-items: center; font-size: 12px; font-weight: 600; }
+  #museum li strong, #museum li small { display: block; }
+  #museum li small { color: var(--muted); margin: 2px 0 8px; }
+  #museum-key { width: 100%; box-sizing: border-box; border: 1px solid var(--line); background: var(--soft); border-radius: 10px; padding: 8px 12px; -webkit-user-select: text; user-select: text; }
+  #museum-shots { display: flex; gap: 8px; margin-top: 14px; }
+  #museum-shots:empty { display: none; }
+  #museum-shots img { flex: 1; min-width: 0; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: var(--soft); }
+  #museum-note { min-height: 18px; margin: 0; font-size: 12px; color: var(--danger); }
+  #welcome { text-align: center; }
+  #welcome .art { position: relative; width: 88px; height: 88px; margin: 8px auto 20px; border-radius: 28px; background: var(--card); border: 1px solid var(--line); display: grid; place-items: center; }
+  #welcome .art::before { content: ""; position: absolute; inset: 10px 4px -6px; z-index: -1; border-radius: inherit; background: var(--aurora); filter: blur(16px); opacity: .7; }
+  #welcome .art svg { width: 40px; height: 40px; fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; }
+  #welcome-text { min-height: 66px; }
+  #welcome .dots { display: flex; justify-content: center; gap: 6px; }
+  #welcome .dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+  #welcome .dots i.on { background: var(--ink); }
+  #welcome-skip { margin-right: auto; border-color: transparent; background: none; color: var(--muted); }
   #settings-note { min-height: 18px; margin: 4px 0 0; font-size: 12px; }
   #tvdlg-list { margin: 6px -10px 10px; }
   #tvdlg-list .badge { font-size: 11px; font-weight: 600; color: var(--ok); }
@@ -474,6 +520,7 @@
     <input id="search" type="search" placeholder="Rechercher un artiste ou un mot du titre (en anglais) : Monet, bridge, Venice…" aria-label="Rechercher un tableau" spellcheck="false">
     <button id="import" class="primary" type="button" hidden>Importer</button>
     <div id="filters"></div>
+    <div id="museum-hint" hidden><span>Envie de plus de tableaux ? Ajoute un musée, c'est gratuit.</span><button type="button" id="museum-hint-add">Ajouter un musée</button><button type="button" id="museum-hint-close" aria-label="Masquer"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div>
   </div>
   <section id="scroll" aria-label="Photos de la playlist"><div id="grid"></div></section>
   <section id="home" class="page" aria-labelledby="home-title">
@@ -492,14 +539,16 @@
   </section>
   <section id="prefs" class="page" aria-labelledby="prefs-title">
     <h2 id="prefs-title">Paramètres</h2>
-    <h3>Langue</h3>
-    <div class="seg" id="lang" role="group" aria-label="Langue"><button type="button" data-lang="fr" translate="no">Français</button><button type="button" data-lang="en" translate="no">English</button></div>
-    <h3>Collections supplémentaires</h3>
-    <p class="hint">Chicago, Cleveland et Washington sont inclus d'office. D'autres collections demandent une clé personnelle, gratuite : elle reste sur cet appareil et n'est envoyée qu'au service concerné.</p>
+    <h3>Musées</h3>
+    <p class="hint">Trois musées sont inclus d'office. D'autres s'ajoutent en deux minutes avec une clé personnelle, gratuite : elle reste sur cet appareil et n'est envoyée qu'au musée concerné.</p>
     <div id="settings-list"></div>
     <p id="settings-note" role="status"></p>
-    <h3>À propos</h3>
-    <div class="aboutrow"><span id="version" translate="no"></span><button id="updates" type="button" hidden>Rechercher une mise à jour</button></div>
+    <h3>Réglages</h3>
+    <div class="rows">
+      <div class="aboutrow"><strong>Télé</strong><span id="prefs-tv" translate="no"></span><button id="prefs-tv-open" type="button">Changer de télé</button></div>
+      <div class="aboutrow"><strong>Langue</strong><span></span><div class="seg" id="lang" role="group" aria-label="Langue"><button type="button" data-lang="fr" translate="no">Français</button><button type="button" data-lang="en" translate="no">English</button></div></div>
+      <div class="aboutrow"><strong>À propos</strong><span id="version" translate="no"></span><button id="credits-open" type="button">Crédits</button><button id="tour" type="button">Revoir la présentation</button><button id="updates" type="button" hidden>Rechercher une mise à jour</button></div>
+    </div>
   </section>
   <section id="plan" class="page" aria-labelledby="plan-title">
     <h2 id="plan-title">Programmation</h2>
@@ -591,6 +640,45 @@
 </dialog>
 <input id="file" type="file" accept="image/*,.heic,.heif" multiple hidden>
 
+
+<dialog id="museum" aria-labelledby="museum-title" tabindex="-1">
+  <h2 id="museum-title"></h2>
+  <p id="museum-sub"></p>
+  <ol id="museum-steps">
+    <li><strong>Crée ta clé gratuite</strong><small id="museum-how"></small><button type="button" id="museum-site">Ouvrir la page des clés</button></li>
+    <li><strong><label for="museum-key">Colle ta clé</label></strong><small>Elle reste sur cet appareil et ne s'affiche jamais à l'écran.</small>
+      <input id="museum-key" type="password" maxlength="200" spellcheck="false" autocomplete="off"></li>
+    <li><strong>Vérifie</strong><small>L'app essaie la clé tout de suite : tu sais si elle fonctionne.</small></li>
+  </ol>
+  <div id="museum-shots"></div>
+  <p id="museum-note" role="alert"></p>
+  <div class="actions">
+    <button type="button" id="museum-cancel"></button>
+    <button type="button" id="museum-ok" class="primary"></button>
+  </div>
+</dialog>
+
+<dialog id="credits" aria-labelledby="credits-title" tabindex="-1">
+  <h2 id="credits-title">Crédits</h2>
+  <p>Les photos des musées viennent de Wikimedia Commons, sous licence libre. Elles ont été recadrées. Les tableaux viennent des collections en libre accès de chaque musée.</p>
+  <ul id="credits-list"></ul>
+  <div class="actions"><button type="button" id="credits-close" class="primary">Fermer</button></div>
+</dialog>
+
+<dialog id="welcome" aria-labelledby="welcome-title" tabindex="-1">
+  <div class="art" aria-hidden="true"></div>
+  <div aria-live="polite">
+    <h2 id="welcome-title"></h2>
+    <p id="welcome-text"></p>
+  </div>
+  <div class="dots" aria-hidden="true"></div>
+  <div class="actions">
+    <button type="button" id="welcome-skip">Passer</button>
+    <button type="button" id="welcome-back">Retour</button>
+    <button type="button" id="welcome-extra"></button>
+    <button type="button" id="welcome-next" class="primary"></button>
+  </div>
+</dialog>
 
 <dialog id="tvdlg" aria-labelledby="tvdlg-title" tabindex="-1">
   <h2 id="tvdlg-title">Ta télé</h2>
@@ -760,11 +848,33 @@ const EN = {
   "Période invalide : il faut une playlist existante, une date de début et une date de fin.": "Invalid period: an existing playlist, a start date and an end date are required.",
   "Des photos que l'app ne gère pas sont sur la télé : envoie une fois la playlist à la main.": "The TV holds photos this app does not manage: send the playlist once by hand.",
   // paramètres
-  "Langue": "Language", "Collections supplémentaires": "More collections", "À propos": "About", "Rechercher une mise à jour": "Check for updates",
-  "Chicago, Cleveland et Washington sont inclus d'office. D'autres collections demandent une clé personnelle, gratuite : elle reste sur cet appareil et n'est envoyée qu'au service concerné.": "Chicago, Cleveland and Washington are built in. Other collections need a free personal key: it stays on this device and is only sent to the service it belongs to.",
+  "Langue": "Language", "Musées": "Museums", "À propos": "About", "Rechercher une mise à jour": "Check for updates", "Revoir la présentation": "Show the tour again",
+  "Trois musées sont inclus d'office. D'autres s'ajoutent en deux minutes avec une clé personnelle, gratuite : elle reste sur cet appareil et n'est envoyée qu'au musée concerné.": "Three museums are built in. Others take two minutes to add with a free personal key: it stays on this device and is only sent to that museum.",
+  "Crédits": "Credits", "Voir l'original": "See the original",
+  "Les photos des musées viennent de Wikimedia Commons, sous licence libre. Elles ont été recadrées. Les tableaux viennent des collections en libre accès de chaque musée.": "The museum photos come from Wikimedia Commons, under free licences. They have been cropped. The paintings come from each museum's open-access collection.",
+  "Réglages": "Preferences", "Télé": "TV", "Changer de télé": "Change TV", "Clé gratuite, 2 minutes": "Free key, 2 minutes", "Bientôt disponible": "Coming soon",
+  "Envie de plus de tableaux ? Ajoute un musée, c'est gratuit.": "Want more paintings? Add a museum, it's free.", "Ajouter un musée": "Add a museum", "Masquer": "Hide", "Réglage inconnu.": "Unknown setting.",
+  "Inclus": "Built in", "Connecté": "Connected", "Ajouter": "Add", "Retirer": "Remove", "Retirer {} ?": "Remove {0}?", "{} retiré.": "{0} removed.",
+  "Sa clé sera effacée de cet appareil. Les tableaux déjà ajoutés à tes playlists restent.": "Its key will be erased from this device. Paintings already added to your playlists stay.",
   "Collections de musées européens. Clé personnelle gratuite, réservée à ton usage : ne la partage pas.": "Collections of European museums. Free personal key, for your own use: do not share it.",
-  "Clé {} enregistrée.": "{0} key saved.", "Clé {} supprimée.": "{0} key removed.", "Clé enregistrée": "Key saved", "Colle ta clé ici": "Paste your key here", "Clé {}": "{0} key",
-  "Enregistrer": "Save", "Obtenir une clé": "Get a key", "Service inconnu.": "Unknown service.",
+  "Connecte-toi ou crée un compte gratuit sur le site : ta clé personnelle s'affiche sur la page des clés d'API. Copie-la.": "Sign in or create a free account on the site: your personal key is shown on the API keys page. Copy it.",
+  "Ajouter {}": "Add {0}", "Crée ta clé gratuite": "Create your free key", "Ouvrir la page des clés": "Open the keys page", "Colle ta clé": "Paste your key",
+  "Elle reste sur cet appareil et ne s'affiche jamais à l'écran.": "It stays on this device and is never shown on screen.",
+  "Vérifie": "Check", "L'app essaie la clé tout de suite : tu sais si elle fonctionne.": "The app tries the key right away, so you know it works.",
+  "Vérifier et ajouter": "Check and add", "Vérification…": "Checking…", "Colle d'abord ta clé.": "Paste your key first.",
+  "{} est ajouté": "{0} added", "Ses tableaux sont maintenant dans Explorer.": "Its paintings are now in Explore.", "Voir ses tableaux": "See its paintings",
+  "Cette clé est refusée. Vérifie que tu l'as copiée en entier.": "This key was refused. Check that you copied all of it.",
+  "Impossible de vérifier la clé pour l'instant (réseau ou service indisponible). Réessaie.": "The key cannot be checked right now (network or service unavailable). Try again.",
+  // présentation
+  "Passer": "Skip", "Retour": "Back", "Suivant": "Next", "Explorer les musées": "Explore the museums", "Chercher ma télé": "Find my TV", "Créer une playlist": "Create a playlist",
+  "Bienvenue dans Frame Playlists": "Welcome to Frame Playlists",
+  "Ta Frame ne garde qu'un seul diaporama. Ici, tu crées autant de playlists que tu veux et tu passes de l'une à l'autre en un clic.": "Your Frame keeps a single slideshow. Here you create as many playlists as you like and switch between them in one click.",
+  "Des tableaux de musées, gratuits": "Museum paintings, free",
+  "Chicago, Cleveland et Washington sont déjà dans Explorer. Tu peux ajouter d'autres musées dans Paramètres, en deux minutes.": "Chicago, Cleveland and Washington are already in Explore. You can add more museums in Settings, in two minutes.",
+  "Connecte ta télé": "Connect your TV",
+  "Allume ta Frame, sur le même réseau que cet appareil. La première fois, accepte la demande qui s'affiche sur la télé.": "Turn on your Frame, on the same network as this device. The first time, accept the request shown on the TV.",
+  "À toi de jouer": "Over to you", "Pars explorer les musées, ou crée une playlist avec tes propres photos.": "Go explore the museums, or create a playlist with your own photos.",
+  "Enregistrer": "Save", "Service inconnu.": "Unknown service.",
   "Cette clé n'a pas la forme attendue (8 à 200 caractères, sans espace).": "This key does not look right (8 to 200 characters, no spaces).",
   // pluriels et assemblages, en dernier
   "{} tableau": "{0} painting", "{} tableaux": "{0} paintings", "{} photo": "{0} photo", "{} photos": "{0} photos",
@@ -936,7 +1046,7 @@ function showPreview(t) {
 
 async function openExplorer() {
   if (working) return;
-  explore = finder; page = ""; renderLists(); render();
+  explore = finder; page = ""; renderLists(); render(); museumHint();
   if (!facets) {
     try { const r = await api.museum_facets(); if (r && !r.error) facets = r; } catch (e) { /* réessai à la prochaine ouverture */ }
     if (explore) render();
@@ -1247,7 +1357,7 @@ const TV_ICON = '<svg viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="3.5"
 function showTV(state, text, title = "") {  // textContent : le nom de la télé vient du réseau, jamais interprété comme du HTML
   const tv = $("tv"), label = Object.assign(document.createElement("span"), { className: "label", textContent: text });
   const dot = Object.assign(document.createElement("span"), { className: "dot " + state });
-  tv.className = state; tv.title = title; tv.innerHTML = TV_ICON; tv.append(label, dot);
+  tv.className = state; tv.title = title; tv.innerHTML = TV_ICON; tv.append(label, dot); $("prefs-tv").textContent = text;
 }
 
 let tvMisses = 0;  // recherches d'affilée sans télé : au bout de 3, on arrête de chercher tout seul
@@ -1695,31 +1805,111 @@ function setupServer() {  // boutons et comportements propres au mode serveur
 
 // ------------------------------------------------------------ paramètres : clés d'API
 
+let photos;  // photos des musées, demandées une seule fois : [{ name, place, author, licence, url, src }]
+const museumPhotos = () => photos || (photos = api.museum_photos().then((r) => Array.isArray(r) ? r : []).catch(() => { photos = null; return []; }));
+
+async function openCredits() {
+  const ul = $("credits-list"); ul.replaceChildren();
+  for (const p of await museumPhotos()) {
+    const li = document.createElement("li");
+    li.innerHTML = `<span translate="no"><b></b><small></small></span><button type="button">Voir l'original</button>`;
+    li.querySelector("b").textContent = p.place; li.querySelector("small").textContent = `${p.author} · ${p.licence}`;
+    li.querySelector("button").onclick = () => window.FRAME_SERVER ? window.open(p.url, "_blank", "noopener") : api.open_photo_page(p.name);
+    ul.append(li);
+  }
+  const d = $("credits"); d.showModal(); d.focus();
+}
+
+let hintOff = false;  // bandeau d'Explorer masqué par l'utilisateur
+async function museumHint(list) {
+  list = list || await api.services().catch(() => []);
+  const todo = (Array.isArray(list) ? list : []).filter((s) => s.state === "add");
+  $("museum-hint").hidden = hintOff || !todo.length;
+  $("museum-hint-add").onclick = () => todo.length === 1 ? addMuseum(todo[0]) : $("settings-open").click();
+}
+
 async function renderSettings(note = "") {
   const list = await api.services().catch(() => []), box = $("settings-list");
-  $("settings-note").textContent = note; box.replaceChildren();
+  $("settings-note").textContent = note; box.replaceChildren(); museumHint(list);
+  const btn = (label, fn) => { const b = Object.assign(document.createElement("button"), { type: "button", textContent: label }); b.onclick = fn; return b; };
+  const tag = (text, cls = "") => Object.assign(document.createElement("span"), { className: cls, textContent: text });
+  const shots = new Map((await museumPhotos()).map((p) => [p.name, p]));
   for (const s of Array.isArray(list) ? list : []) {
-    const el = document.createElement("section"); el.className = "service";
-    el.innerHTML = `<strong></strong><small></small><div></div>`;
-    el.querySelector("strong").textContent = s.name; el.querySelector("small").textContent = s.note;
-    const row = el.querySelector("div"), btn = (label, fn) => { const b = Object.assign(document.createElement("button"), { type: "button", textContent: label }); b.onclick = fn; return b; };
-    const save = async (value) => {
-      const r = await api.set_key(s.id, value).catch((e) => ({ error: String(e?.message || e) }));
-      if (r?.error) { $("settings-note").textContent = r.error; return; }
-      facets = null; await renderSettings(value ? `Clé ${s.name} enregistrée.` : `Clé ${s.name} supprimée.`);
-    };
-    if (s.set) {
-      const ok = Object.assign(document.createElement("span"), { className: "set", textContent: "Clé enregistrée" });
-      row.append(ok, btn("Supprimer", () => save("")));
-    } else {
-      // type password : la clé n'apparaît pas à l'écran, et l'app ne la renvoie jamais à l'interface
-      const input = Object.assign(document.createElement("input"), { type: "password", placeholder: "Colle ta clé ici", maxLength: 200, spellcheck: false, autocomplete: "off" });
-      input.setAttribute("aria-label", `Clé ${s.name}`);
-      input.onkeydown = (e) => { if (e.key === "Enter" && input.value.trim()) save(input.value.trim()); };
-      row.append(input, btn("Enregistrer", () => input.value.trim() && save(input.value.trim())), btn("Obtenir une clé", () => window.FRAME_SERVER ? window.open(s.url, "_blank", "noopener") : api.open_key_page(s.id)));
-    }
+    const el = document.createElement("section"); el.className = "museum " + s.state;
+    el.innerHTML = `<div class="shot"><div class="cover"><img alt=""></div></div><b translate="no"></b><div class="state"></div>`;
+    const shot = shots.get(s.name), img = el.querySelector("img");
+    if (shot) { img.src = shot.src; img.alt = shot.place; } else img.remove();
+    el.querySelector("b").textContent = s.name;
+    const state = el.querySelector(".state");
+    if (s.state === "included") state.append(tag("Inclus"));
+    else if (s.state === "soon") el.querySelector(".cover").append(tag("Bientôt disponible", "pill"));
+    else if (s.state === "add") { const b = btn("Ajouter", () => addMuseum(s)); b.className = "primary"; state.append(tag("Clé gratuite, 2 minutes"), b); }
+    else state.append(tag("Connecté", "set"), btn("Retirer", async () => {
+      if (!await ask(`Retirer ${s.name} ?`, "Sa clé sera effacée de cet appareil. Les tableaux déjà ajoutés à tes playlists restent.", "Retirer", true)) return;
+      const r = await api.set_key(s.id, "").catch((e) => ({ error: String(e?.message || e) }));
+      facets = null; finder.source = []; await renderSettings(r?.error || `${s.name} retiré.`);
+    }));
     box.append(el);
   }
+}
+
+// le parcours d'ajout : obtenir la clé, la coller, la vérifier pour de vrai avant de l'enregistrer
+function addMuseum(s) {
+  const d = $("museum"), key = $("museum-key"), note = $("museum-note"), ok = $("museum-ok");
+  $("museum-title").textContent = `Ajouter ${s.name}`; $("museum-sub").textContent = s.note; $("museum-how").textContent = s.how || "";
+  $("museum-steps").hidden = false; $("museum-shots").replaceChildren(); key.value = ""; note.textContent = "";
+  $("museum-cancel").textContent = "Annuler"; ok.textContent = "Vérifier et ajouter";
+  $("museum-cancel").onclick = () => d.close();
+  $("museum-site").onclick = () => window.FRAME_SERVER ? window.open(s.url, "_blank", "noopener") : api.open_key_page(s.id);
+  key.onkeydown = (e) => { if (e.key === "Enter") ok.click(); };
+  key.oninput = () => { note.textContent = ""; };
+  ok.onclick = async () => {
+    const value = key.value.trim();
+    if (!value) { note.textContent = "Colle d'abord ta clé."; key.focus(); return; }
+    ok.disabled = true; ok.textContent = "Vérification…"; note.textContent = "";
+    const r = await api.set_key(s.id, value).catch((e) => ({ error: String(e?.message || e) }));
+    ok.disabled = false;
+    if (r?.error) { ok.textContent = "Vérifier et ajouter"; note.textContent = r.error; key.focus(); return; }
+    key.value = ""; facets = null; renderSettings();
+    $("museum-title").textContent = `${s.name} est ajouté`; $("museum-sub").textContent = "Ses tableaux sont maintenant dans Explorer.";
+    $("museum-steps").hidden = true; $("museum-cancel").textContent = "Fermer"; ok.textContent = "Voir ses tableaux";
+    ok.onclick = () => { d.close(); Object.assign(finder, { q: "", style: [], period: [], subject: [], source: [s.name] }); openExplorer(); runSearch(); };
+    const found = await api.museum_search({ source: [s.name] }).catch(() => null);  // la même recherche que la première page d'Explorer : rien de gaspillé
+    for (const w of (found?.works || []).slice(0, 3)) {
+      const img = Object.assign(document.createElement("img"), { alt: w.title || "" });
+      $("museum-shots").append(img);
+      api.museum_preview(w.id).then((p) => { if (p?.src) img.src = p.src; }).catch(() => {});
+    }
+  };
+  d.showModal(); d.focus();
+}
+
+// ------------------------------------------------------------ présentation de première ouverture
+
+const TOUR = [  // icône reprise du menu, titre, texte, bouton en plus
+  ["#lists-open", "Bienvenue dans Frame Playlists", "Ta Frame ne garde qu'un seul diaporama. Ici, tu crées autant de playlists que tu veux et tu passes de l'une à l'autre en un clic."],
+  ["#explore", "Des tableaux de musées, gratuits", "Chicago, Cleveland et Washington sont déjà dans Explorer. Tu peux ajouter d'autres musées dans Paramètres, en deux minutes."],
+  ["#welcome-tv", "Connecte ta télé", "Allume ta Frame, sur le même réseau que cet appareil. La première fois, accepte la demande qui s'affiche sur la télé.", "Chercher ma télé", () => openTV()],
+  ["#new", "À toi de jouer", "Pars explorer les musées, ou crée une playlist avec tes propres photos.", "Créer une playlist", () => { $("welcome").close(); $("new").click(); }],
+];
+function welcome() {
+  const d = $("welcome"), next = $("welcome-next"), extra = $("welcome-extra");
+  let i = 0;
+  const show = () => {
+    const [icon, title, text, label, action] = TOUR[i], last = i === TOUR.length - 1;
+    const svg = icon === "#welcome-tv" ? `<svg viewBox="0 0 16 16"><rect x="1.5" y="3" width="13" height="8.5" rx="1.2"/><path d="M5.5 13.5h5"/></svg>` : document.querySelector(icon + " svg").outerHTML;
+    d.querySelector(".art").innerHTML = svg;
+    $("welcome-title").textContent = title; $("welcome-text").textContent = text;
+    d.querySelector(".dots").innerHTML = TOUR.map((_, n) => `<i${n === i ? ' class="on"' : ""}></i>`).join("");
+    $("welcome-back").hidden = !i; $("welcome-skip").hidden = last;
+    extra.hidden = !label; extra.textContent = label || ""; extra.onclick = action || null;
+    next.textContent = last ? "Explorer les musées" : "Suivant";
+  };
+  next.onclick = () => { if (i < TOUR.length - 1) { i++; show(); } else { d.close(); openExplorer(); } };
+  $("welcome-back").onclick = () => { i--; show(); };
+  $("welcome-skip").onclick = () => d.close();
+  d.onclose = () => { api.seen("welcomed").catch(() => {}); };  // vue une fois, quelle que soit la façon de la fermer
+  show(); d.showModal(); d.focus();
 }
 
 // ------------------------------------------------------------ choix de la télé, reconnexion
@@ -2046,7 +2236,7 @@ function importFiles(files) {
 
 window.addEventListener("pywebviewready", async () => {
   api = window.pywebview.api;
-  const saved = (await api.about().catch(() => null))?.lang;
+  const first = await api.about().catch(() => null), saved = first?.lang;
   if ((saved || (navigator.language.startsWith("fr") ? "fr" : "en")) === "en") useEnglish();
   $("new").onclick = async () => { const p = await call("create", tr("Nouvelle playlist")); await refresh(p.id); $("title").select(); };
   $("title").onchange = () => setOpt({ name: $("title").value }).then(() => refresh(current.id));
@@ -2105,13 +2295,19 @@ window.addEventListener("pywebviewready", async () => {
 
   await refresh();
   // premier lancement : on propose tout de suite de connecter la télé
-  tvStatus().then((s) => { if (!s.paired) connectTV(); });
+  tvStatus().then((s) => { if (!s.paired && !$("welcome").open) connectTV(); });  // pendant la présentation, c'est elle qui propose la télé
   setInterval(() => { if (!working && tvMisses < 3) tvStatus(); }, 30000);  // télé éteinte : chaque recherche dure 30 s
   // Sparkle démarre juste après la fenêtre : on relit un peu plus tard pour afficher le lien
   const about = async () => { const a = await api.about(); $("version").textContent = `Frame Playlists ${a.version}`; $("updates").hidden = !a.updater; };
   if (window.FRAME_SERVER) setupServer();
   if (location.hash === "#prefs") { location.hash = ""; $("settings-open").click(); }  // retour d'un changement de langue
   about(); setTimeout(about, 3000);
+  $("tour").onclick = () => welcome();
+  $("prefs-tv-open").onclick = () => openTV();
+  $("credits-open").onclick = () => openCredits(); $("credits-close").onclick = () => $("credits").close();
+  hintOff = !!first?.museum_hint;
+  $("museum-hint-close").onclick = () => { hintOff = true; $("museum-hint").hidden = true; api.seen("museum_hint").catch(() => {}); };
+  if (first && !first.welcomed) welcome();
 });
 </script>
 </body>

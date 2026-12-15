@@ -47,7 +47,7 @@ ALLOWED = frozenset({
     "state", "playlist", "create", "update", "delete", "import_data", "append_photos", "remove_photo",
     "museum_facets", "museum_search", "museum_preview", "import_work",
     "tv_status", "tv_frames", "tv_use", "tv_forget", "get_progress", "push", "pair",
-    "about", "set_lang", "services", "set_key", "schedule_get", "schedule_set",
+    "about", "set_lang", "seen", "services", "museum_photos", "set_key", "schedule_get", "schedule_set",
 })  # absents exprès : sélecteur de fichiers, mises à jour et ouverture de navigateur n'ont pas de sens à distance
 MD = re.compile(r"^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$")
 RETRY = 600  # secondes avant de retenter un envoi programmé qui a échoué

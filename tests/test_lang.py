@@ -23,6 +23,15 @@ class LangTest(unittest.TestCase):
         self.assertEqual(api.set_lang("en"), {})
         self.assertEqual(api.about()["lang"], "en")
 
+    def test_the_tour_is_shown_once(self):
+        api = app.Api()
+        self.assertFalse(api.about()["welcomed"])
+        self.assertEqual(api.seen("welcomed"), {})
+        self.assertIn("error", api.seen("lang"))  # seuls les réglages prévus s'écrivent
+        self.assertTrue(api.about()["welcomed"])
+        self.assertFalse(api.about()["museum_hint"])
+        self.assertEqual(api.about()["lang"], "en")  # la langue choisie n'est pas écrasée
+
     def test_english_table_is_usable(self):
         self.assertGreater(len(EN), 200)
         for fr, en in EN.items():
@@ -32,6 +41,7 @@ class LangTest(unittest.TestCase):
             self.assertTrue(name in EN or name.isascii(), name)
         for s in museum.SERVICES.values():
             self.assertIn(s["note"], EN)
+            self.assertIn(s["how"], EN)
 
 
 if __name__ == "__main__":
