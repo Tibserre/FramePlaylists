@@ -3,6 +3,34 @@
     <channel>
         <title>Frame Playlists</title>
         <item>
+            <title>1.7.0</title>
+            <pubDate>Tue, 15 Dec 2026 15:58:39 +0100</pubDate>
+            <link>https://github.com/Tibserre/FramePlaylists</link>
+            <sparkle:version>1.7.0</sparkle:version>
+            <sparkle:shortVersionString>1.7.0</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
+            <description><![CDATA[<meta charset="utf-8"><meta name="color-scheme" content="light dark">
+<style>
+  body { font: 13px/1.5 -apple-system, sans-serif; margin: 14px 18px; }
+  h1 { font-size: 17px; margin: 0 0 2px; }
+  p { margin: 0 0 12px; opacity: .65; }
+  ul { margin: 0; padding-left: 18px; }
+  li { margin: 0 0 6px; }
+</style>
+<h1>Bienvenue, et plus de musées</h1>
+<p>Frame Playlists 1.7.0</p>
+<ul>
+  <li><b>Une présentation à la première ouverture</b> : quatre écrans pour comprendre l'app. Elle se rouvre dans Paramètres.</li>
+  <li><b>Ajouter un musée en trois étapes</b> : la clé est essayée tout de suite, tu sais si elle fonctionne.</li>
+  <li><b>Paramètres refaits</b> : une galerie de musées en photos, les musées à venir, et les réglages de la télé et de la langue au même endroit.</li>
+  <li><b>Dans Explorer</b>, un bandeau propose d'ajouter un musée ; il se masque d'un clic.</li>
+  <li><b>Crédits</b> : les auteurs des photos de musées sont cités dans Paramètres.</li>
+</ul>
+]]></description>
+            <enclosure url="https://github.com/Tibserre/FramePlaylists/releases/download/v1.7.0/FramePlaylists-1.7.0.zip" length="38102820" type="application/octet-stream" sparkle:edSignature="ZzRzFMTJNipuuTLwhYPXHL7IV4lRvMcawdjIyWOPdnlJb8skfZ8t88hwjTQqZyT4FZiu6dOApuuU7g1yopsYDg=="/>
+        </item>
+        <item>
             <title>1.6.5</title>
             <pubDate>Fri, 11 Dec 2026 17:35:54 +0100</pubDate>
             <link>https://github.com/Tibserre/FramePlaylists</link>
@@ -51,31 +79,6 @@
 </ul>
 ]]></description>
             <enclosure url="https://github.com/Tibserre/FramePlaylists/releases/download/v1.6.4/FramePlaylists-1.6.4.zip" length="37561063" type="application/octet-stream" sparkle:edSignature="IzZO54d0E15/vKz225LBCBlhjoBuO4oh/2sWrhVyXVxJujXJkP/SEVn7oCdTX9t50IKDC8jG/Il9pmXleMKuCg=="/>
-        </item>
-        <item>
-            <title>1.6.3</title>
-            <pubDate>Fri, 11 Dec 2026 16:52:45 +0100</pubDate>
-            <link>https://github.com/Tibserre/FramePlaylists</link>
-            <sparkle:version>1.6.3</sparkle:version>
-            <sparkle:shortVersionString>1.6.3</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
-            <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <description><![CDATA[<meta charset="utf-8"><meta name="color-scheme" content="light dark">
-<style>
-  body { font: 13px/1.5 -apple-system, sans-serif; margin: 14px 18px; }
-  h1 { font-size: 17px; margin: 0 0 2px; }
-  p { margin: 0 0 12px; opacity: .65; }
-  ul { margin: 0; padding-left: 18px; }
-  li { margin: 0 0 6px; }
-</style>
-<h1>Un serveur qui s'explique</h1>
-<p>Frame Playlists 1.6.3</p>
-<ul>
-  <li><b>Mode serveur</b> : si le port est déjà pris, le message dit quoi faire, et ton mot de passe n'est plus changé par un lancement raté.</li>
-  <li><b>Depuis la 1.6.2</b> : plus de modification perdue pendant un envoi, photos dans le bon sens, accueil plus rapide.</li>
-</ul>
-]]></description>
-            <enclosure url="https://github.com/Tibserre/FramePlaylists/releases/download/v1.6.3/FramePlaylists-1.6.3.zip" length="37560211" type="application/octet-stream" sparkle:edSignature="pxRoNrlUQFV+gpu50ZQG37pPqEU7rCVp1P5i/plOz6A0VxTsJgoufSpfoZk30rym6nGXge+08ktzwmu5mokBCw=="/>
         </item>
     </channel>
 </rss>
