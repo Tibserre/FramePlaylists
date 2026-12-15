@@ -8,6 +8,14 @@ KEY=${SPARKLE_KEY:-$HOME/.config/frame-art/sparkle_private_key}
 [[ -f $KEY ]] || { echo "Clé privée Sparkle absente : $KEY"; exit 1; }
 [[ -z $(git status --porcelain) ]] || { echo "Dépôt non propre : commite avant de publier."; exit 1; }
 
+# CI : on n'attend que la tâche Linux du commit publié. Les machines Mac de GitHub font parfois attendre
+# plus de 15 minutes, et les mêmes tests tournent sur ce Mac juste en dessous.
+SHA=$(git rev-parse HEAD)
+RUN=$(gh run list --repo $REPO --commit $SHA --workflow Tests --json databaseId -q '.[0].databaseId')
+[[ -n $RUN ]] || { echo "Aucune CI pour $SHA : pousse le commit avant de publier."; exit 1; }
+while LINUX=$(gh run view $RUN --repo $REPO --json jobs -q '.jobs[] | select(.name | contains("ubuntu")) | .conclusion'); [[ -z $LINUX ]]; do sleep 10; done
+[[ $LINUX == success ]] || { echo "CI Linux en échec ($LINUX) : rien n'est publié."; exit 1; }
+
 (cd .. && uv run python -m unittest discover -s tests) || { echo "Tests en échec : rien n'est publié."; exit 1; }
 
 # Index des tableaux de Washington : reconstruit et commité seulement si les données du musée ont changé.
