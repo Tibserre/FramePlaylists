@@ -236,5 +236,23 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(len(api.schedule_get()["rules"]), 1)
 
 
+class LanIpTest(unittest.TestCase):
+    def test_a_vpn_on_the_default_route_does_not_hide_the_local_address(self):
+        routes = {"192.0.2.1": "100.64.0.1", "192.168.1.1": "192.168.1.28"}  # route par défaut : le VPN
+        class Probe:
+            def __init__(self, *a): pass
+            def connect(self, addr): self.ip = routes.get(addr[0], "100.64.0.1")
+            def getsockname(self): return (self.ip, 0)
+            def close(self): pass
+        real = server.socket.socket
+        server.socket.socket = Probe
+        try:
+            self.assertEqual(server.lan_ip(), "192.168.1.28")
+            routes.pop("192.168.1.1")
+            self.assertEqual(server.lan_ip(), "100.64.0.1")  # aucun réseau local deviné : l'adresse refusée, avec son message
+        finally:
+            server.socket.socket = real
+
+
 if __name__ == "__main__":
     unittest.main()

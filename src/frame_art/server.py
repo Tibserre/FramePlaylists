@@ -117,14 +117,23 @@ def check_password(password) -> bool:
 
 
 def lan_ip() -> str:
-    probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        probe.connect(("192.0.2.1", 9))  # aucune donnée envoyée, sert à connaître l'adresse locale
-        return probe.getsockname()[0]
-    except OSError:
-        return "127.0.0.1"
-    finally:
-        probe.close()
+    """L'adresse de cette machine sur le réseau local. Avec un VPN, la route par défaut donne l'adresse du VPN :
+    on demande alors la route vers les box les plus courantes, qui passe par le Wi-Fi ou le câble."""
+    # shortcut: seuls les réseaux 192.168.0-1.x, 10.0.0.x et 172.16.0.x sont devinés derrière un VPN ; ailleurs, --bind.
+    first = "127.0.0.1"
+    for target in ("192.0.2.1", "192.168.1.1", "192.168.0.1", "10.0.0.1", "172.16.0.1"):
+        probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            probe.connect((target, 9))  # aucune donnée envoyée, sert à connaître l'adresse locale
+            ip = probe.getsockname()[0]
+            if ipaddress.ip_address(ip).is_private:
+                return ip
+            first = ip if target == "192.0.2.1" else first
+        except OSError:
+            pass
+        finally:
+            probe.close()
+    return first  # rien de local trouvé : le refus qui suit explique quoi faire
 
 
 def doy(md: str) -> int:
@@ -446,7 +455,8 @@ def make_server(bind: str, port: int, allow_hosts=(), cert=None, key=None) -> Se
     except ValueError:
         raise cli.Fail(cli.EXIT_CONFIG, f"--bind attend une adresse IP, pas {bind!r}.")
     if not ip.is_private or ip.is_unspecified:
-        raise cli.Fail(cli.EXIT_CONFIG, f"{bind} n'est pas une adresse du réseau local : le serveur refuse d'écouter ailleurs.")
+        raise cli.Fail(cli.EXIT_CONFIG, f"{bind} n'est pas une adresse du réseau local : le serveur refuse d'écouter ailleurs. "
+                       "Si un VPN est actif, donne l'adresse Wi-Fi de cette machine avec --bind.")
     names = {bind, socket.gethostname().lower(), socket.gethostname().lower().split(".")[0] + ".local", *[h.lower() for h in allow_hosts]}
     if ip.is_loopback:
         names.add("localhost")
